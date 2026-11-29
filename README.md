@@ -74,6 +74,11 @@ KV-cache architecture for a model**. Those four numbers drive fleet sizing, and 
 [`docs/kv-architecture-wanted.md`](docs/kv-architecture-wanted.md) for the list and
 how to read them off a model card.
 
+Have a GPU, even one from a free tier? The model has **no batch-size term at all**,
+and a single-GPU concurrency sweep closes that gap — see
+[`docs/credentials.md`](docs/credentials.md) for what each tier of hardware can
+contribute, and which keys are free.
+
 Start with [CONTRIBUTING.md](CONTRIBUTING.md) — particularly the part about the
 golden-transcript test, which is how a change to the model tells you which published
 figures it moves. Questions and arguments belong in

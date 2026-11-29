@@ -23,6 +23,13 @@ npm start         # the calculator on http://localhost:3001
 
 Node 20 or newer. No build step is needed to run the tests.
 
+**No credentials are required** for any of that, or to reproduce every table in the
+paper — it all runs from committed snapshots with no network. Keys only matter if you
+want to improve the numbers, and this project keeps no shared ones: you use your own
+and submit the result. [`docs/credentials.md`](docs/credentials.md) covers which are
+free, which cost money, and what you can contribute with a single GPU from a free
+tier.
+
 > On Apple Silicon, check `file $(which node)` reports `arm64`. A stray x86_64 node
 > in `/usr/local/bin` shadows nvm and every `npm run …` fails with
 > `Bad CPU type in executable`.

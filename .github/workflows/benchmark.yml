@@ -1,9 +1,12 @@
 # Rent a GPU box, run the throughput sweep, open a pull request with the result.
 #
-# The measured sweep is the one contribution that needs money rather than time, so
-# it is the one most likely never to happen. This makes it a button: anyone holding
-# a VAST_API_KEY secret — the maintainer, a sponsor, a lab donating credits — can
-# produce a comparable, attributable measurement without touching a terminal.
+# OPTIONAL, AND NOT THE PRIMARY PATH. This project keeps no shared credentials: the
+# intended route is that you run the sweep locally with your own key and submit the
+# result as a pull request — see docs/credentials.md.
+#
+# This workflow exists for a maintainer who has chosen to add a VAST_API_KEY secret
+# to their own fork. Without that secret it still runs, in dry-run mode, and prices
+# the market for anyone who wants to see the cost before committing.
 #
 # Results arrive as a pull request, never a direct push. A benchmark is evidence,
 # and evidence that merges itself is not reviewable. The PR carries the full

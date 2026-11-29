@@ -2,3 +2,9 @@ node_modules
 dist
 .DS_Store
 *.log
+
+# Credentials stay local. Keys are never committed and never live in CI secrets:
+# whoever runs a benchmark uses their own key and submits the result as a PR.
+.env
+.env.*
+!.env.example

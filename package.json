@@ -24,6 +24,7 @@
     "bench": "node scripts/benchmark-tp.mjs",
     "bench:cloud": "node scripts/bench-cloud.mjs",
     "bench:ingest": "node scripts/ingest-benchmarks.mjs",
+    "bench:validate": "node scripts/validate-submission.mjs",
     "paper:charts": "node scripts/make-paper-charts.mjs",
     "paper:pdf": "python3 scripts/make-paper-pdf.py"
   },

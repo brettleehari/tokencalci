@@ -86,6 +86,23 @@ jobs:
         if: always()
         run: docker rm -f tokencalci || true
 
+  submissions:
+    name: submitted benchmarks are valid
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+
+      # Anyone can submit a measurement taken on hardware nobody else touched, so
+      # the environment must be complete and the numbers internally consistent
+      # before a reviewer is asked to judge the result itself.
+      - name: Validate every submission
+        run: npm run bench:validate
+
   figures:
     name: published figures are unchanged
     runs-on: ubuntu-latest
