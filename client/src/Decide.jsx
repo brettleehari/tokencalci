@@ -8,7 +8,7 @@ import Thesis from './Thesis.jsx'
 import { money, compact } from './calc.js'
 import {
   Workspace, Config, Rail, Section, Field, Slider, Segmented,
-  Verdict, LineItem, RailGroup, BottomLine, Note, Disclosure
+  Verdict, LineItem, RailGroup, BottomLine, Note, Disclosure, ThroughputBadge
 } from './ui/Workspace.jsx'
 import Answer from './Answer.jsx'
 import Findings from './Findings.jsx'
@@ -474,7 +474,7 @@ export default function Decide({ onNavigate, feed, gpuFeed, history, orInfo }) {
           <RailGroup title="Monthly cost">
             <LineItem
               label={`Self-host (${mode === 'own' ? 'owned' : 'rented'})`}
-              sub={`${e.numGpus}× H100 · fixed 24×7`}
+              sub={<>{e.numGpus}× H100 · fixed 24×7 <ThroughputBadge /></>}
               value={money(e.selfHostMonthly)}
               strong={economicWinner === 'self'}
               tone={economicWinner === 'self' ? 'good' : null}
@@ -489,7 +489,7 @@ export default function Decide({ onNavigate, feed, gpuFeed, history, orInfo }) {
           </RailGroup>
 
           <RailGroup title="Unit economics">
-            <LineItem label="Self-host $/1M" value={'$' + (e.selfHostPer1M < 1000 ? e.selfHostPer1M.toFixed(2) : compact(e.selfHostPer1M))} />
+            <LineItem label={<>Self-host $/1M <ThroughputBadge /></>} value={'$' + (e.selfHostPer1M < 1000 ? e.selfHostPer1M.toFixed(2) : compact(e.selfHostPer1M))} />
             <LineItem label="Neocloud $/1M" sub="effective, after discounts" value={'$' + e.apiPer1M.toFixed(3)} />
             <LineItem label="Model VRAM" sub={`${PRECISION} · ${e.numGpus}× 80GB`} value={fmtGB(e.vram)} />
           </RailGroup>
@@ -631,7 +631,7 @@ function Top10Chart({ models, baseOpts, selectedId, onSelect, dutyPct, gpu, serv
         <button key={m.id} className={'t10row' + (m.id === selectedId ? ' sel' : '')} onClick={() => onSelect(m.id)} title="Click to load in the 3D view">
           <div className="t10label"><span className="t10rank">{i + 1}</span>{m.label}</div>
           <div className="t10bars">
-            <div className="cbar"><div className="fill self" style={{ width: w(e.selfHostPer1M) }} /><span className="cval">${e.selfHostPer1M < 1000 ? e.selfHostPer1M.toFixed(2) : compact(e.selfHostPer1M)} ({basis})</span></div>
+            <div className="cbar"><div className="fill self" style={{ width: w(e.selfHostPer1M) }} /><span className="cval">${e.selfHostPer1M < 1000 ? e.selfHostPer1M.toFixed(2) : compact(e.selfHostPer1M)} ({basis}) <ThroughputBadge /></span></div>
             <div className="cbar"><div className="fill api" style={{ width: w(e.apiPer1M) }} /><span className="cval">${e.apiPer1M.toFixed(2)}{m.livePrice ? ' •' : ''}</span></div>
           </div>
           <div className={'t10win ' + (e.winsSelfHost ? 'w-self' : 'w-api')}>{e.winsSelfHost ? 'self-host' : 'neocloud'}</div>

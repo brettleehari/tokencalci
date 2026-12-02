@@ -1,4 +1,17 @@
 import React from 'react'
+import { THROUGHPUT_META } from '../throughput.js'
+
+export function ThroughputBadge() {
+  const isMeasured = THROUGHPUT_META.confidence === 'measured'
+  return (
+    <span
+      className={`confbadge ${THROUGHPUT_META.confidence}`}
+      title={THROUGHPUT_META.note}
+    >
+      {isMeasured ? 'measured' : 'fitted'}
+    </span>
+  )
+}
 
 // LAYOUT PRIMITIVES — the cloud-calculator workspace pattern.
 //

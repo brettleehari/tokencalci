@@ -1,5 +1,5 @@
 import React from 'react'
-import { InlineNum, InlineSelect } from './ui/Workspace.jsx'
+import { InlineNum, InlineSelect, ThroughputBadge } from './ui/Workspace.jsx'
 import { money, compact } from './calc.js'
 import { TRAFFIC_SHAPES } from './hwcalc.js'
 
@@ -55,7 +55,7 @@ export default function Answer({
         <div className={'ans-card' + (winner === 'self' ? ' win' : '')}>
           <span className="ans-label">Run it yourself</span>
           <span className="ans-value">{money(own)}<em>/mo</em></span>
-          <span className="ans-sub">{e.numGpus}× H100 · fixed, 24×7</span>
+          <span className="ans-sub">{e.numGpus}× H100 · fixed, 24×7 <ThroughputBadge /></span>
         </div>
         <div className="ans-verdict">
           <span className="ans-verdict-word">

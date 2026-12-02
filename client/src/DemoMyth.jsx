@@ -1,5 +1,6 @@
 import React from 'react'
 import { REFERENCE_HARDWARE } from './throughput.js'
+import { ThroughputBadge } from './ui/Workspace.jsx'
 
 // THE DEMO TRAP.
 //
@@ -39,7 +40,7 @@ export default function DemoMyth() {
         </div>
         <div className="myth-card prod">
           <span className="myth-card-label">What a service is judged on</span>
-          <span className="myth-card-val">~3,900 <em>tok/s</em></span>
+          <span className="myth-card-val">~3,900 <em>tok/s</em> <ThroughputBadge /></span>
           <span className="myth-card-sub">1× H100, batch 256, serving <b>hundreds</b></span>
         </div>
       </div>

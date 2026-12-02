@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react'
 import { GPUS, PRECISIONS, pricedGpus, pricedModels, servingPrecisionFor } from './hwdata.js'
 import { modelEconomics, fmtGB, fmtTokMin } from './hwcalc.js'
 import { money, compact } from './calc.js'
+import { ThroughputBadge } from './ui/Workspace.jsx'
 
 const DEFAULTS = {
   mode: 'rent', amortMonths: 36, kwhCost: 0.12, pue: 1.3, overheadPct: 15,
@@ -147,9 +148,9 @@ BREAK-EVEN duty d* :  C_self = (p · d* · 43,200 ÷ 1e6) · price_per_1M`}</pre
               <tr>
                 <th>Model</th><th>VRAM</th><th>GPUs<br /><span className="th2">for peak</span></th>
                 <th>Capex</th>
-                <th>Self-host<br /><span className="th2">$/mo (fixed)</span></th>
+                <th>Self-host<br /><span className="th2">$/mo (fixed) <ThroughputBadge /></span></th>
                 <th>Neocloud<br /><span className="th2">$/mo (used)</span></th>
-                <th>$/1M<br /><span className="th2">self-host</span></th>
+                <th>$/1M<br /><span className="th2">self-host <ThroughputBadge /></span></th>
                 <th>$/1M<br /><span className="th2">neocloud eff.</span></th>
                 <th>Break-even<br /><span className="th2">duty</span></th>
                 <th>Break-even<br /><span className="th2">tokens/day</span></th>
