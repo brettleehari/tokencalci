@@ -24,8 +24,16 @@ const J = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8'))
 const orSnap = process.argv.includes('--live')
   ? J('../server/openrouter-snapshot.json')
   : J('../server/paper-openrouter.json')
-const hist = J('../server/price-history.json')
 const LIVE = process.argv.includes('--live')
+// Pinned, like the price and provider feeds. This file is NOT a growing archive: it
+// is the last N monthly samples rebuilt from git history, so the window slides and
+// §5.1's LLMflation basket silently changes every time it is refreshed. Reading it
+// live meant the paper's deflation figures moved whenever the monthly CI job ran, or
+// whenever a contributor ran `refresh:history` and committed the result — which is
+// exactly how PR #18 failed CI on a change that touched no arithmetic at all.
+const hist = LIVE
+  ? J('../server/price-history.json')
+  : J('../server/paper-price-history.json')
 
 // The live path calls the feed modules directly rather than a running server. The
 // /api routes are thin pass-throughs over exactly these functions, so the data is

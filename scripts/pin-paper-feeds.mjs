@@ -26,6 +26,20 @@ const targets = [
   ['/api/gpus', '../server/paper-gpu-prices.json'],
 ]
 
+// §5.1's deflation basket is computed from the price-history series, which is a
+// sliding window of the last N monthly samples rather than a growing archive. Left
+// unpinned, those figures moved whenever the monthly refresh ran.
+async function pinHistory() {
+  const from = new URL('../server/price-history.json', import.meta.url)
+  const to = new URL('../server/paper-price-history.json', import.meta.url)
+  const h = JSON.parse(await readFile(from, 'utf8'))
+  let before = null
+  try { before = JSON.parse(await readFile(to, 'utf8')).generatedAt } catch {}
+  await writeFile(to, JSON.stringify(h, null, 2) + '\n')
+  const first = h.series?.[0]?.date, last = h.series?.[h.series.length - 1]?.date
+  console.log(`  server/paper-price-history.json  ${before} -> ${h.generatedAt}  (${h.points} points, ${first} -> ${last})`)
+}
+
 // The provider snapshot is refreshed weekly by CI, so §13 would otherwise go stale
 // every Sunday while claiming to be reproducible. The paper reads this pinned copy.
 async function pinSnapshot() {
@@ -48,7 +62,7 @@ async function main() {
   // what makes a paper update small enough to review.
   if (argv.includes('--snapshot-only')) {
     await pinSnapshot()
-    console.log('\nPinned the provider snapshot only; price pins untouched.')
+    console.log('\nPinned the provider snapshot only; price and history pins untouched.')
     console.log('Regenerate and check which tables moved:')
     console.log('  npm run paper:figures && npm test')
     return
@@ -73,6 +87,7 @@ async function main() {
     console.log(`  ${file.replace('../', '')}  ${before} -> ${feed.asOf}  (${size} entries)`)
   }
   await pinSnapshot()
+  await pinHistory()
   console.log('\nPinned. Now regenerate the tables and figures, and edit the paper to match:')
   console.log('  npm run paper:figures && npm run paper:charts && node scripts/make-figure2.mjs && npm run paper:pdf')
 }

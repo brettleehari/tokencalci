@@ -83,6 +83,17 @@ repository (`data/observations/`), which is the only thing here that can answer
 - **Provenance is recorded, never assumed.** A reading taken from a cached
   snapshot is never logged as if an upstream confirmed it today.
 
+**Do not commit refreshed snapshots in a feature PR.** The files under `server/`
+ending in `snapshot.json`, `price-history.json` and the `paper-*.json` pins are
+maintained by `.github/workflows/refresh-data.yml`. Running `npm run refresh:*`
+locally is harmless, but committing the output puts unrelated data churn in your
+diff and can fail CI on arithmetic your change never touched — which is what
+happened to the first contributor PR here. If you have already committed them:
+
+```bash
+git checkout origin/main -- server/*snapshot.json server/price-history.json
+```
+
 If you run a measurement, add an entry to
 **[docs/measurement-log.md](docs/measurement-log.md)** — the command, the box, the
 cost, what it found, and anything it changed. Include it even if it failed; most of

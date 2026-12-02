@@ -42,7 +42,8 @@ function pinAges() {
   for (const [label, file, key] of [
     ['prices', 'server/paper-prices.json', 'asOf'],
     ['gpu', 'server/paper-gpu-prices.json', 'asOf'],
-    ['openrouter', 'server/paper-openrouter.json', 'fetchedAt']
+    ['openrouter', 'server/paper-openrouter.json', 'fetchedAt'],
+    ['history', 'server/paper-price-history.json', 'generatedAt']
   ]) {
     try {
       const d = JSON.parse(readFileSync(join(ROOT, file), 'utf8'))
