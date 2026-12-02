@@ -103,7 +103,7 @@ jobs:
 
       - name: Open a pull request
         if: ${{ !inputs.dry_run }}
-        uses: peter-evans/create-pull-request@v7
+        uses: peter-evans/create-pull-request@v8
         with:
           branch: benchmark/${{ github.run_id }}
           title: "data: measured throughput sweep — ${{ inputs.model }} at ${{ inputs.precision }}"
