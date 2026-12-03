@@ -34,7 +34,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v6
         with:
           node-version: '20'
 
@@ -61,7 +61,7 @@ jobs:
           "
 
       - name: Open or update the drift issue
-        uses: actions/github-script@v8
+        uses: actions/github-script@v9
         env:
           MATERIAL: ${{ steps.drift.outputs.material }}
           PINAGE: ${{ steps.drift.outputs.pinage }}

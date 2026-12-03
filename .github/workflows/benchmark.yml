@@ -53,9 +53,9 @@ jobs:
     # Generous: the job must outlive max_minutes so teardown always gets to run.
     timeout-minutes: 180
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v6
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -103,7 +103,7 @@ jobs:
 
       - name: Open a pull request
         if: ${{ !inputs.dry_run }}
-        uses: peter-evans/create-pull-request@v7
+        uses: peter-evans/create-pull-request@v8
         with:
           branch: benchmark/${{ github.run_id }}
           title: "data: measured throughput sweep — ${{ inputs.model }} at ${{ inputs.precision }}"
