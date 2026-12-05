@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { GPUS, PRECISIONS, pricedGpus, pricedModels, servingPrecisionFor } from './hwdata.js'
 import { modelEconomics, deriveWorkload, apiPricing, decomposeCost, fmtGB,
          WORKLOAD_SHAPES, deriveConcurrency } from './hwcalc.js'
@@ -18,6 +18,7 @@ import HardwareDB from './HardwareDB.jsx'
 import Sovereign from './Sovereign.jsx'
 import Catalog from './Catalog.jsx'
 import Sources from './Sources.jsx'
+import { decodeEstimateSearch, encodeEstimateSearch } from './urlState.js'
 
 // NOTE FOR ANYONE EDITING THIS FILE. It contains several sibling components
 // (Top10Chart, CostDutyChart, PriceProvenance, FrontierCompare) plus these two
@@ -77,13 +78,6 @@ const BASE = {
   amortMonths: 36, kwhCost: 0.12, pue: 1.3, overheadPct: 15,
   personnelMonthly: 3000, spacePerKwMonth: 150
 }
-// The landing model. This used to be deepseek-v3 — a 671B MoE needing >100 GPUs,
-// and the one model the paper flags as a known blind spot (over-predicted ~5x).
-// Opening on the pathological case made the tool's most extreme number its first
-// impression and hid the actual finding, which is that VRAM fit decides the answer
-// and the answer therefore differs enormously by model.
-const LANDING_MODEL = 'llama-70b'
-
 // Peak-to-average ratio presets. Peakiness and duty cycle are the same knob from
 // two ends (duty = 1/peakiness), so stating traffic shape in plain terms gives us
 // the duty cycle for free — see deriveWorkload().
@@ -94,8 +88,11 @@ const SHAPES = [
 ]
 
 export default function Decide({ onNavigate, feed, gpuFeed, history, orInfo }) {
-  const [modelId, setModelId] = useState(LANDING_MODEL)
-  const [sovereign, setSovereign] = useState(false)
+  const [initialUrl] = useState(() =>
+    typeof window !== 'undefined' ? decodeEstimateSearch(window.location.search) : decodeEstimateSearch('')
+  )
+  const [modelId, setModelId] = useState(initialUrl.modelId)
+  const [sovereign, setSovereign] = useState(initialUrl.sovereign)
   // In-page navigation for the CTAs. These used to call onNavigate() with view
   // names the router does not have ('hardware', 'sources', 'sovereign'), which
   // unmounted the page. The destinations are disclosures further down this same
@@ -109,18 +106,18 @@ export default function Decide({ onNavigate, feed, gpuFeed, history, orInfo }) {
   // profile — prefix reuse pinned at zero while the API side had a live cache slider,
   // and 1,024 tokens of context on a catalogue advertising 128K. That is the same
   // one-sided ledger the paper criticises, so the shape now drives the headline.
-  const [shapeId, setShapeId] = useState('chat')
+  const [shapeId, setShapeId] = useState(initialUrl.shapeId)
   const shape = WORKLOAD_SHAPES.find((w) => w.id === shapeId) || WORKLOAD_SHAPES[0]
-  const [inputMode, setInputMode] = useState('requests')
-  const [dailyRequests, setDailyRequests] = useState(200000)
-  const [avgIn, setAvgIn] = useState(2000)
-  const [avgOut, setAvgOut] = useState(500)
-  const [peakiness, setPeakiness] = useState(2.5)
-  const [rawPeak, setRawPeak] = useState(100000)
-  const [rawDuty, setRawDuty] = useState(30)
+  const [inputMode, setInputMode] = useState(initialUrl.inputMode)
+  const [dailyRequests, setDailyRequests] = useState(initialUrl.dailyRequests)
+  const [avgIn, setAvgIn] = useState(initialUrl.avgIn)
+  const [avgOut, setAvgOut] = useState(initialUrl.avgOut)
+  const [peakiness, setPeakiness] = useState(initialUrl.peakiness)
+  const [rawPeak, setRawPeak] = useState(initialUrl.rawPeak)
+  const [rawDuty, setRawDuty] = useState(initialUrl.rawDuty)
   // API-side levers every real team pulls, and no other calculator models.
-  const [cacheHitPct, setCacheHit] = useState(0)
-  const [batchPct, setBatch] = useState(0)
+  const [cacheHitPct, setCacheHit] = useState(initialUrl.cacheHitPct)
+  const [batchPct, setBatch] = useState(initialUrl.batchPct)
   const [copied, setCopied] = useState(false)
 
   const copyEstimate = (ctx) => {
@@ -151,9 +148,36 @@ export default function Decide({ onNavigate, feed, gpuFeed, history, orInfo }) {
   // in — and models engineered to fit one card were charged for twenty. It now
   // follows the model unless the user overrides it.
   const native = servingPrecisionFor(model, orInfo?.servingPrecision?.[model.id])
-  const [precisionOverride, setPrecisionOverride] = useState(null)
+  const [precisionOverride, setPrecisionOverride] = useState(initialUrl.precisionOverride)
   const PRECISION = precisionOverride || native.id
-  React.useEffect(() => { setPrecisionOverride(null) }, [modelId])
+  const prevModelIdRef = useRef(modelId)
+  useEffect(() => {
+    if (prevModelIdRef.current !== modelId) {
+      prevModelIdRef.current = modelId
+      setPrecisionOverride(null)
+    }
+  }, [modelId])
+
+  const didMountUrlSyncRef = useRef(false)
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    if (!didMountUrlSyncRef.current) {
+      didMountUrlSyncRef.current = true
+      return
+    }
+    const qs = encodeEstimateSearch({
+      modelId, shapeId, inputMode, dailyRequests, avgIn, avgOut,
+      peakiness, rawPeak, rawDuty, cacheHitPct, batchPct, sovereign, precisionOverride
+    })
+    const next = window.location.pathname + qs + window.location.hash
+    const cur = window.location.pathname + window.location.search + window.location.hash
+    if (next !== cur) {
+      window.history.replaceState(null, '', next)
+    }
+  }, [
+    modelId, shapeId, inputMode, dailyRequests, avgIn, avgOut,
+    peakiness, rawPeak, rawDuty, cacheHitPct, batchPct, sovereign, precisionOverride
+  ])
 
   const derived = useMemo(
     () => deriveWorkload({ dailyRequests, avgTokensIn: avgIn, avgTokensOut: avgOut, peakiness }),
