@@ -37,6 +37,28 @@ const OUT_DIR = join(ROOT, 'data', 'benchmarks')
 
 // ---- arguments ---------------------------------------------------------------
 const argv = process.argv.slice(2)
+
+if (argv.includes('--help')) {
+  console.log(`Usage: node scripts/benchmark-tp.mjs [options]
+
+Measure throughput across tensor-parallel sizes and request concurrency levels.
+
+  --model <name>              Model checkpoint to benchmark.
+  --precision <name>          Serving precision (fp16, bf16, fp8, int4, or awq).
+  --tp <sizes>                Comma-separated tensor-parallel sizes.
+  --conc <levels>             Comma-separated concurrency levels.
+  --input <tokens>            Input length per request.
+  --output <tokens>           Output length per request.
+  --prompts <count>           Minimum requests per benchmark cell.
+  --max-len <tokens>          Maximum context length configured in vLLM.
+  --health-minutes <minutes>  Time to wait for vLLM to become healthy.
+  --port <port>               Local port for the vLLM server.
+  --warmup <count>            Warm-up requests for each tensor-parallel server.
+  --dry-run                   Print and validate the sweep plan without running it.
+  --help                      Show this help and exit.`)
+  process.exit(0)
+}
+
 const flag = (name, fallback = null) => {
   const i = argv.indexOf(`--${name}`)
   return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : fallback

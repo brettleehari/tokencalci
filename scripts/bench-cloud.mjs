@@ -32,6 +32,44 @@ const VAST = 'https://console.vast.ai/api/v0'
 const VAST_V1 = 'https://console.vast.ai/api/v1'
 
 const argv = process.argv.slice(2)
+const DEFAULT_MAX_PRICE = 12
+const DEFAULT_MAX_MINUTES = 90
+
+if (argv.includes('--help')) {
+  console.log(`Usage: node scripts/bench-cloud.mjs [options]
+
+Find a Vast.ai host and run the tensor-parallelism benchmark.
+
+Cost controls:
+  --max-price <dollars>       Maximum hourly price for the whole machine (default $${DEFAULT_MAX_PRICE}).
+  --max-minutes <minutes>     Time budget before instance cleanup (default ${DEFAULT_MAX_MINUTES} minutes).
+  --yes                       Required to rent a machine with VAST_API_KEY.
+  --dry-run                   Search offers and estimate cost without renting.
+  --survey                    Show the cheapest available machine per GPU family without renting.
+
+Machine and benchmark options:
+  --gpu <name>                Require an exact GPU model name.
+  --gpus <count>              Required GPU count.
+  --min-vram <GB>             Minimum memory per GPU.
+  --disk <GB>                 Disk space to request.
+  --avoid <ids>               Comma-separated machine IDs to skip.
+  --model <name>              Model checkpoint to benchmark.
+  --precision <name>          Model serving precision.
+  --tp <sizes>                Comma-separated tensor-parallel sizes.
+  --conc <levels>             Comma-separated concurrency levels.
+  --prompts <count>           Minimum requests per benchmark cell.
+  --run-minutes <minutes>     Estimated benchmark runtime, excluding setup.
+  --health-minutes <minutes>  Time to wait for vLLM to become healthy.
+  --model-gb <GB>             Model weight size used in the download estimate.
+  --image-gb <GB>             Container image size used in the download estimate.
+  --image <name>              Container image to launch.
+  --repo <url>                Repository to clone on the rented machine.
+  --ref <git-ref>             Repository ref to check out.
+  --submitter <name>          Name recorded with the result (defaults to BENCH_SUBMITTER).
+  --help                      Show this help and exit.`)
+  process.exit(0)
+}
+
 const flag = (n, d = null) => {
   const i = argv.indexOf(`--${n}`)
   return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : d
@@ -46,8 +84,8 @@ const CFG = {
   gpuName: flag('gpu', null),                   // optional exact filter, e.g. 'A100 SXM4'
   minVramGb: Number(flag('min-vram', 40)),      // per GPU; must fit the model at tp=1
   gpus: Number(flag('gpus', 8)),
-  maxPrice: Number(flag('max-price', 12)),      // $/hr for the whole machine
-  maxMinutes: Number(flag('max-minutes', 90)),
+  maxPrice: Number(flag('max-price', DEFAULT_MAX_PRICE)),
+  maxMinutes: Number(flag('max-minutes', DEFAULT_MAX_MINUTES)),
   model: flag('model', 'Qwen/Qwen3-30B-A3B'),
   precision: flag('precision', 'fp8'),
   tp: flag('tp', '1,2,4,8'),
