@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 
-import { ESTIMATE_DEFAULTS, decodeEstimateSearch, encodeEstimateSearch } from '../client/src/urlState.js'
+import { ESTIMATE_DEFAULTS, decodeEstimateSearch, encodeEstimateSearch, encodeEstimateUrl } from '../client/src/urlState.js'
 import { pricedGpus, pricedModels, servingPrecisionFor } from '../client/src/hwdata.js'
 import { WORKLOAD_SHAPES, deriveConcurrency, deriveWorkload, modelEconomics } from '../client/src/hwcalc.js'
 
@@ -58,6 +58,7 @@ describe('shareable estimate URL state', () => {
   test('default state encodes to an empty query string and empty search restores defaults', () => {
     assert.equal(encodeEstimateSearch(ESTIMATE_DEFAULTS), '')
     assert.deepEqual(decodeEstimateSearch(''), ESTIMATE_DEFAULTS)
+    assert.equal(encodeEstimateUrl(ESTIMATE_DEFAULTS).href, 'https://tokencalci.onrender.com/')
   })
 
   test('hand-written query string restores model and workload inputs', () => {
@@ -77,6 +78,8 @@ describe('shareable estimate URL state', () => {
       avgIn: 12000,
       avgOut: 600,
       peakiness: 4,
+      rawPeak: 250000,
+      rawDuty: 65,
       cacheHitPct: 45,
       batchPct: 20,
       precisionOverride: 'int4'
@@ -103,30 +106,32 @@ describe('shareable estimate URL state', () => {
     assert.equal(after.winsSelfHost, before.winsSelfHost)
   })
 
-  test('round-trip in peak mode with sovereignty preserves the estimate', () => {
+  test('shareable export URL round-trips the full peak-mode state and estimate', () => {
     const custom = {
       ...ESTIMATE_DEFAULTS,
       modelId: 'qwen-72b',
       shapeId: 'coding',
       inputMode: 'peak',
+      dailyRequests: 750000,
       rawPeak: 250000,
       rawDuty: 65,
       avgIn: 8000,
       avgOut: 1500,
+      peakiness: 4,
+      cacheHitPct: 45,
+      batchPct: 20,
       sovereign: true,
       precisionOverride: 'fp16'
     }
 
-    const qs = encodeEstimateSearch(custom)
-    const restored = decodeEstimateSearch(qs)
-    assert.deepEqual(restored, custom)
+    const exportedUrl = encodeEstimateUrl(custom).href
+    const url = new URL(exportedUrl)
+    assert.equal(url.origin, 'https://tokencalci.onrender.com')
+    assert.equal(url.pathname, '/')
 
-    const before = estimateForState(custom)
-    const after = estimateForState(restored)
-    assert.equal(after.numGpus, before.numGpus)
-    assert.equal(after.selfHostMonthly, before.selfHostMonthly)
-    assert.equal(after.apiMonthly, before.apiMonthly)
-    assert.equal(after.breakEvenDuty, before.breakEvenDuty)
+    const restored = decodeEstimateSearch(url.search)
+    assert.deepEqual(restored, custom)
+    assert.deepEqual(estimateForState(restored), estimateForState(custom))
   })
 
   test('invalid or out-of-range query parameters fall back safely', () => {
