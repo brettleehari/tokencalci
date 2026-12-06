@@ -167,7 +167,7 @@
 .rail-bottom-label { font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; opacity: .72; }
 .rail-bottom-value { font-size: 23px; font-weight: 680; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .rail-bottom-sub { margin-top: 4px; font-size: 11.5px; opacity: .66; }
-.rail-actions { display: flex; gap: 8px; margin-top: 13px; }
+.rail-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 13px; }
 .rail-actions button {
   flex: 1; font: inherit; font-size: 12px; font-weight: 550; cursor: pointer;
   color: var(--bg); background: color-mix(in srgb, var(--bg) 16%, transparent);
