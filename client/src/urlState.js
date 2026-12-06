@@ -1,3 +1,4 @@
+import packageInfo from '../../package.json' with { type: 'json' }
 import { MODELS, PRECISIONS } from './hwdata.js'
 import { TRAFFIC_SHAPES, WORKLOAD_SHAPES } from './hwcalc.js'
 
@@ -88,13 +89,10 @@ export function encodeEstimateSearch(state) {
   if (state.modelId !== d.modelId) params.set('model', state.modelId)
   if (state.inputMode !== d.inputMode) params.set('mode', state.inputMode)
 
-  if (state.inputMode === 'peak') {
-    if (state.rawPeak !== d.rawPeak) params.set('peak', String(state.rawPeak))
-    if (state.rawDuty !== d.rawDuty) params.set('duty', String(state.rawDuty))
-  } else {
-    if (state.dailyRequests !== d.dailyRequests) params.set('req', String(state.dailyRequests))
-    if (state.peakiness !== d.peakiness) params.set('peakiness', String(state.peakiness))
-  }
+  if (state.rawPeak !== d.rawPeak) params.set('peak', String(state.rawPeak))
+  if (state.rawDuty !== d.rawDuty) params.set('duty', String(state.rawDuty))
+  if (state.dailyRequests !== d.dailyRequests) params.set('req', String(state.dailyRequests))
+  if (state.peakiness !== d.peakiness) params.set('peakiness', String(state.peakiness))
 
   if (state.avgIn !== d.avgIn) params.set('in', String(state.avgIn))
   if (state.avgOut !== d.avgOut) params.set('out', String(state.avgOut))
@@ -106,4 +104,8 @@ export function encodeEstimateSearch(state) {
 
   const qs = params.toString()
   return qs ? `?${qs}` : ''
+}
+
+export function encodeEstimateUrl(state) {
+  return new URL(`/${encodeEstimateSearch(state)}`, packageInfo.homepage)
 }
