@@ -18,7 +18,7 @@ import HardwareDB from './HardwareDB.jsx'
 import Sovereign from './Sovereign.jsx'
 import Catalog from './Catalog.jsx'
 import Sources from './Sources.jsx'
-import { decodeEstimateSearch, encodeEstimateSearch } from './urlState.js'
+import { decodeEstimateSearch, encodeEstimateUrl } from './urlState.js'
 
 // NOTE FOR ANYONE EDITING THIS FILE. It contains several sibling components
 // (Top10Chart, CostDutyChart, PriceProvenance, FrontierCompare) plus these two
@@ -30,7 +30,7 @@ import { decodeEstimateSearch, encodeEstimateSearch } from './urlState.js'
 //
 // Export helpers. A calculator whose answer cannot leave the page is a toy —
 // the estimate has to survive into a doc, a ticket, or a budget conversation.
-function estimateSummary({ model, e, mode, monthlyTokens, dutyPct, peakTokPerMin, feed, precision, precisionBasis, sovereign }) {
+function estimateSummary({ model, e, mode, monthlyTokens, dutyPct, peakTokPerMin, feed, precision, precisionBasis, sovereign, url }) {
   // Under a data-residency constraint the neocloud is not an option, so the cheaper
   // number is not the answer. Exporting "Neocloud API" on this path contradicted the
   // verdict on screen and put the forbidden option into the user's board deck.
@@ -48,12 +48,13 @@ function estimateSummary({ model, e, mode, monthlyTokens, dutyPct, peakTokPerMin
         : e.breakEvenExceedsCapacity ? ' (no volume this fleet can serve reaches it)' : ''),
     ``,
     `Prices as of ${feed?.asOf || 'unknown'}. Served at ${precision}${precisionBasis ? ` (${precisionBasis})` : ''}. Throughput is fitted to third-party vLLM benchmarks (see: where every number comes from).`,
-    `plimsoll`
+    `Open this estimate: ${url}`,
+    `plimsoll — ${model.label} self-host vs neocloud`
   ].join('\n')
 }
 
 function downloadEstimate(ctx) {
-  const { model, e, mode, monthlyTokens, dutyPct, peakTokPerMin, feed, second, precision, precisionBasis, sovereign } = ctx
+  const { model, e, mode, monthlyTokens, dutyPct, peakTokPerMin, feed, second, precision, precisionBasis, sovereign, url } = ctx
   const blob = new Blob([JSON.stringify({
     model: { id: model.id, label: model.label, params: model.params, licence: model.license },
     workload: { peakTokPerMin, dutyPct, monthlyTokens },
@@ -62,6 +63,7 @@ function downloadEstimate(ctx) {
     breakEven: { dutyPct: e.breakEvenDuty > 1 ? null : e.breakEvenDuty * 100, tokensPerDay: Number.isFinite(e.breakEvenTokensPerDay) ? e.breakEvenTokensPerDay : null, paybackMonths: e.paybackMonths },
     secondSource: second || null,
     pricesAsOf: feed?.asOf || null,
+    url,
     precision,
     precisionBasis,
     sovereignRequired: !!sovereign,
@@ -118,11 +120,17 @@ export default function Decide({ onNavigate, feed, gpuFeed, history, orInfo }) {
   // API-side levers every real team pulls, and no other calculator models.
   const [cacheHitPct, setCacheHit] = useState(initialUrl.cacheHitPct)
   const [batchPct, setBatch] = useState(initialUrl.batchPct)
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState(null)
+  const copyTimer = useRef(null)
+  useEffect(() => () => clearTimeout(copyTimer.current), [])
 
-  const copyEstimate = (ctx) => {
-    navigator.clipboard?.writeText(estimateSummary(ctx)).then(
-      () => { setCopied(true); setTimeout(() => setCopied(false), 1600) },
+  const copyText = (text, action) => {
+    navigator.clipboard?.writeText(text).then(
+      () => {
+        clearTimeout(copyTimer.current)
+        setCopied(action)
+        copyTimer.current = setTimeout(() => setCopied(null), 1600)
+      },
       () => {}
     )
   }
@@ -158,6 +166,10 @@ export default function Decide({ onNavigate, feed, gpuFeed, history, orInfo }) {
     }
   }, [modelId])
 
+  const { href: url, search } = encodeEstimateUrl({
+    modelId, shapeId, inputMode, dailyRequests, avgIn, avgOut,
+    peakiness, rawPeak, rawDuty, cacheHitPct, batchPct, sovereign, precisionOverride
+  })
   const didMountUrlSyncRef = useRef(false)
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -165,19 +177,12 @@ export default function Decide({ onNavigate, feed, gpuFeed, history, orInfo }) {
       didMountUrlSyncRef.current = true
       return
     }
-    const qs = encodeEstimateSearch({
-      modelId, shapeId, inputMode, dailyRequests, avgIn, avgOut,
-      peakiness, rawPeak, rawDuty, cacheHitPct, batchPct, sovereign, precisionOverride
-    })
-    const next = window.location.pathname + qs + window.location.hash
+    const next = window.location.pathname + search + window.location.hash
     const cur = window.location.pathname + window.location.search + window.location.hash
     if (next !== cur) {
       window.history.replaceState(null, '', next)
     }
-  }, [
-    modelId, shapeId, inputMode, dailyRequests, avgIn, avgOut,
-    peakiness, rawPeak, rawDuty, cacheHitPct, batchPct, sovereign, precisionOverride
-  ])
+  }, [search])
 
   const derived = useMemo(
     () => deriveWorkload({ dailyRequests, avgTokensIn: avgIn, avgTokensOut: avgOut, peakiness }),
@@ -227,6 +232,10 @@ export default function Decide({ onNavigate, feed, gpuFeed, history, orInfo }) {
   const ratio = e.ratio
   const economicWinner = e.winsSelfHost ? 'self' : 'api'
   const monthlyTokens = peakTokPerMin * (dutyPct / 100) * 43200
+  const exportContext = {
+    model, e, mode, monthlyTokens, dutyPct, peakTokPerMin, feed, second,
+    precision: PRECISION, precisionBasis: native.label, sovereign, url
+  }
 
   let verdict, cls, reason
   if (sovereign) {
@@ -349,8 +358,8 @@ export default function Decide({ onNavigate, feed, gpuFeed, history, orInfo }) {
           ) : (
             <>
               <Field label="Peak demand" unit="tok/min" hint="Sizes the self-host fleet">
-                <input type="number" step="10000" value={rawPeak}
-                  onChange={(ev) => setRawPeak(+ev.target.value || 0)} />
+                <input type="number" step="10000" min="0" value={rawPeak}
+                  onChange={(ev) => setRawPeak(Math.max(0, +ev.target.value || 0))} />
               </Field>
               <Slider label="Duty cycle" value={rawDuty} min={1} max={100}
                 onChange={setRawDuty} format={(v) => v + '%'}
@@ -552,10 +561,13 @@ export default function Decide({ onNavigate, feed, gpuFeed, history, orInfo }) {
           sub={`${money(sovereign ? e.selfHostPer1M : Math.min(e.selfHostPer1M, e.apiPer1M))}/1M · prices as of ${feed?.asOf || '—'}`}
           actions={
             <>
-              <button onClick={() => copyEstimate({ model, e, mode, monthlyTokens, dutyPct, peakTokPerMin, feed, precision: PRECISION, precisionBasis: native.label, sovereign })}>
-                {copied ? 'Copied' : 'Copy summary'}
+              <button onClick={() => copyText(estimateSummary(exportContext), 'summary')}>
+                {copied === 'summary' ? 'Copied' : 'Copy summary'}
               </button>
-              <button onClick={() => downloadEstimate({ model, e, mode, monthlyTokens, dutyPct, peakTokPerMin, feed, second, precision: PRECISION, precisionBasis: native.label, sovereign })}>
+              <button onClick={() => copyText(url, 'link')}>
+                {copied === 'link' ? 'Copied' : 'Copy link'}
+              </button>
+              <button onClick={() => downloadEstimate(exportContext)}>
                 Download JSON
               </button>
             </>
