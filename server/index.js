@@ -1,7 +1,9 @@
 import express from 'express'
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit'
 import { fileURLToPath } from 'node:url'
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
+import { isIP } from 'node:net'
 import { dirname, join, resolve } from 'node:path'
 import { getPrices } from './prices.js'
 import { historyPayload } from './history.js'
@@ -271,33 +273,26 @@ const ogService = createOgService({
   }
 })
 
-const OG_WINDOW_MS = 60 * 1000
-const OG_MAX_PER_WINDOW = 60
-const ogHits = new Map()
-
-function ogRateLimited(ip) {
-  const now = Date.now()
-  const hits = (ogHits.get(ip) || []).filter((t) => now - t < OG_WINDOW_MS)
-  hits.push(now)
-  ogHits.set(ip, hits)
-  if (ogHits.size > 5000) ogHits.clear()
-  return hits.length > OG_MAX_PER_WINDOW
-}
-
-function limitDynamicOg(req, res, next) {
-  if (req.method !== 'GET' ||
-      (req.path !== '/' && req.path !== '/og.png') ||
-      !queryStringFromUrl(req.originalUrl)) return next()
-
-  const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.ip || 'unknown'
-  if (ogRateLimited(ip)) {
+const dynamicOgRateLimit = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 60,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  keyGenerator: (req) => {
+    const forwardedIp = req.headers['x-forwarded-for']?.split(',')[0]?.trim()
+    return ipKeyGenerator(forwardedIp && isIP(forwardedIp) ? forwardedIp : req.ip)
+  },
+  skip: (req) =>
+    req.method !== 'GET' ||
+    (req.path !== '/' && req.path !== '/og.png') ||
+    !queryStringFromUrl(req.originalUrl),
+  handler: (_req, res) => {
     res.set('Retry-After', '60')
     return res.status(429).type('text').send('Too many dynamic estimate previews. Try again in 60 seconds.')
   }
-  next()
-}
+})
 
-app.use('/', limitDynamicOg)
+app.use(dynamicOgRateLimit)
 
 app.get('/og.png', async (req, res, next) => {
   const search = queryStringFromUrl(req.originalUrl)

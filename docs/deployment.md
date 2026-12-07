@@ -165,6 +165,9 @@ Deliberate choices, not oversights.
   `/api/subscribe`. Generous: a person sends a handful a minute, a crawler indexing
   every model sends a few hundred, and this stops neither. It stops an unattended
   loop. In-memory and per-instance, so it resets whenever the host sleeps.
+- **Query-driven share previews are limited to 60 requests/minute per IP.** This
+  covers the dynamic root metadata and `/og.png`; requests for the static page and
+  card do not count. The limiter is in-memory and per-instance.
 - **No accounts, no user data, no sessions, no database.** The only write path is the
   mailing-list webhook, which forwards and stores nothing.
 - Behind a proxy the limiter reads `x-forwarded-for`, so set `trust proxy` if your
