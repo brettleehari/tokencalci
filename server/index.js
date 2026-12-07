@@ -285,7 +285,9 @@ function ogRateLimited(ip) {
 }
 
 function limitDynamicOg(req, res, next) {
-  if (!queryStringFromUrl(req.originalUrl)) return next()
+  if (req.method !== 'GET' ||
+      (req.path !== '/' && req.path !== '/og.png') ||
+      !queryStringFromUrl(req.originalUrl)) return next()
 
   const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.ip || 'unknown'
   if (ogRateLimited(ip)) {
@@ -295,7 +297,9 @@ function limitDynamicOg(req, res, next) {
   next()
 }
 
-app.get('/og.png', limitDynamicOg, async (req, res, next) => {
+app.use('/', limitDynamicOg)
+
+app.get('/og.png', async (req, res, next) => {
   const search = queryStringFromUrl(req.originalUrl)
   if (!search) return next()
 
@@ -317,7 +321,7 @@ app.get('/og.png', limitDynamicOg, async (req, res, next) => {
   }
 })
 
-app.get('/', limitDynamicOg, async (req, res, next) => {
+app.get('/', async (req, res, next) => {
   const search = queryStringFromUrl(req.originalUrl)
   if (!search) return next()
 
