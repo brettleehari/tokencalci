@@ -58,7 +58,7 @@ describe('shareable estimate URL state', () => {
   test('default state encodes to an empty query string and empty search restores defaults', () => {
     assert.equal(encodeEstimateSearch(ESTIMATE_DEFAULTS), '')
     assert.deepEqual(decodeEstimateSearch(''), ESTIMATE_DEFAULTS)
-    assert.equal(encodeEstimateUrl(ESTIMATE_DEFAULTS).href, 'https://tokencalci.onrender.com/')
+    assert.equal(encodeEstimateUrl(ESTIMATE_DEFAULTS).href, 'https://plimsoll.onrender.com/')
   })
 
   test('hand-written query string restores model and workload inputs', () => {
@@ -126,7 +126,7 @@ describe('shareable estimate URL state', () => {
 
     const exportedUrl = encodeEstimateUrl(custom).href
     const url = new URL(exportedUrl)
-    assert.equal(url.origin, 'https://tokencalci.onrender.com')
+    assert.equal(url.origin, 'https://plimsoll.onrender.com')
     assert.equal(url.pathname, '/')
 
     const restored = decodeEstimateSearch(url.search)
