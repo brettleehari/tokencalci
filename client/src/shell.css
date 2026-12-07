@@ -167,15 +167,16 @@
 .rail-bottom-label { font-size: 10.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; opacity: .72; }
 .rail-bottom-value { font-size: 23px; font-weight: 680; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .rail-bottom-sub { margin-top: 4px; font-size: 11.5px; opacity: .66; }
-.rail-actions { display: flex; gap: 8px; margin-top: 13px; }
-.rail-actions button {
-  flex: 1; font: inherit; font-size: 12px; font-weight: 550; cursor: pointer;
+.rail-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 13px; }
+.rail-actions button, .rail-actions a {
+  flex: 1 1 40%; font: inherit; font-size: 12px; font-weight: 550; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; text-align: center;
   color: var(--bg); background: color-mix(in srgb, var(--bg) 16%, transparent);
   border: 1px solid color-mix(in srgb, var(--bg) 26%, transparent);
-  border-radius: 8px; padding: 7px 10px;
+  border-radius: 8px; padding: 7px 10px; text-decoration: none;
 }
-.rail-actions button:hover { background: color-mix(in srgb, var(--bg) 26%, transparent); }
-.rail-actions button:focus-visible { outline: 2px solid var(--bg); outline-offset: 1px; }
+.rail-actions button:hover, .rail-actions a:hover { background: color-mix(in srgb, var(--bg) 26%, transparent); }
+.rail-actions button:focus-visible, .rail-actions a:focus-visible { outline: 2px solid var(--bg); outline-offset: 1px; }
 
 /* ---------- responsive ---------- */
 @media (max-width: 1080px) {

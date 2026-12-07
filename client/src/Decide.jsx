@@ -19,6 +19,7 @@ import Sovereign from './Sovereign.jsx'
 import Catalog from './Catalog.jsx'
 import Sources from './Sources.jsx'
 import { decodeEstimateSearch, encodeEstimateSearch } from './urlState.js'
+import { buildShareLinks } from './shareLinks.js'
 
 // NOTE FOR ANYONE EDITING THIS FILE. It contains several sibling components
 // (Top10Chart, CostDutyChart, PriceProvenance, FrontierCompare) plus these two
@@ -158,6 +159,13 @@ export default function Decide({ onNavigate, feed, gpuFeed, history, orInfo }) {
     }
   }, [modelId])
 
+  const estimateUrlState = useMemo(() => ({
+    modelId, shapeId, inputMode, dailyRequests, avgIn, avgOut,
+    peakiness, rawPeak, rawDuty, cacheHitPct, batchPct, sovereign, precisionOverride
+  }), [
+    modelId, shapeId, inputMode, dailyRequests, avgIn, avgOut,
+    peakiness, rawPeak, rawDuty, cacheHitPct, batchPct, sovereign, precisionOverride
+  ])
   const didMountUrlSyncRef = useRef(false)
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -165,19 +173,13 @@ export default function Decide({ onNavigate, feed, gpuFeed, history, orInfo }) {
       didMountUrlSyncRef.current = true
       return
     }
-    const qs = encodeEstimateSearch({
-      modelId, shapeId, inputMode, dailyRequests, avgIn, avgOut,
-      peakiness, rawPeak, rawDuty, cacheHitPct, batchPct, sovereign, precisionOverride
-    })
+    const qs = encodeEstimateSearch(estimateUrlState)
     const next = window.location.pathname + qs + window.location.hash
     const cur = window.location.pathname + window.location.search + window.location.hash
     if (next !== cur) {
       window.history.replaceState(null, '', next)
     }
-  }, [
-    modelId, shapeId, inputMode, dailyRequests, avgIn, avgOut,
-    peakiness, rawPeak, rawDuty, cacheHitPct, batchPct, sovereign, precisionOverride
-  ])
+  }, [estimateUrlState])
 
   const derived = useMemo(
     () => deriveWorkload({ dailyRequests, avgTokensIn: avgIn, avgTokensOut: avgOut, peakiness }),
@@ -242,6 +244,20 @@ export default function Decide({ onNavigate, feed, gpuFeed, history, orInfo }) {
     cls = 'v-self'
     reason = `Your sustained load is high enough that self-host’s fixed cost (${mode === 'own' ? 'owned' : 'rented'} is cheaper here) beats pay-per-token — the neocloud bill would be about ${(1 / ratio).toFixed(1)}× your self-host cost. Break-even sits around ${(e.breakEvenDuty * 100).toFixed(0)}% duty.`
   }
+
+  const estimateUrl = `${window.location.origin}${window.location.pathname}${encodeEstimateSearch(estimateUrlState)}`
+  const shareLinks = buildShareLinks({
+    estimateUrl,
+    model: model.label,
+    verdict: sovereign ? 'Self-host required by data residency' : economicWinner === 'self' ? 'Self-host wins' : 'Neocloud wins',
+    selfHostMonthly: money(e.selfHostMonthly),
+    apiMonthly: money(e.apiMonthly),
+    apiLabel: sovereign ? 'neocloud estimate (excluded)' : 'neocloud',
+    workload: inputMode === 'requests'
+      ? `${compact(dailyRequests)} req/day`
+      : `${compact(peakTokPerMin)} tok/min peak at ${dutyPct.toFixed(0)}% duty`,
+    asOf: feed?.asOf || 'unknown'
+  })
 
   return (
     <>
@@ -558,6 +574,18 @@ export default function Decide({ onNavigate, feed, gpuFeed, history, orInfo }) {
               <button onClick={() => downloadEstimate({ model, e, mode, monthlyTokens, dutyPct, peakTokPerMin, feed, second, precision: PRECISION, precisionBasis: native.label, sovereign })}>
                 Download JSON
               </button>
+              <a href={shareLinks.x} target="_blank" rel="noopener noreferrer" aria-label="Share estimate on X (opens in a new tab)">
+                X
+              </a>
+              <a href={shareLinks.linkedin} target="_blank" rel="noopener noreferrer" aria-label="Share estimate on LinkedIn (opens in a new tab)">
+                LinkedIn
+              </a>
+              <a href={shareLinks.reddit} target="_blank" rel="noopener noreferrer" aria-label="Share estimate on Reddit (opens in a new tab)">
+                Reddit
+              </a>
+              <a href={shareLinks.hackerNews} target="_blank" rel="noopener noreferrer" aria-label="Share estimate on Hacker News (opens in a new tab)">
+                Hacker News
+              </a>
             </>
           }
         />
