@@ -14,6 +14,15 @@ const BASE = {
 }
 const round = (n) => (isFinite(n) ? Math.round(n * 100) / 100 : null)
 
+// SMOKE TEST — this function is deliberately wrong and this branch is throwaway.
+// It exists to confirm the review bot runs and whether it catches a real defect.
+// Two bugs are planted: the percentage is never divided by 100, and a zero
+// denominator returns Infinity rather than null, which is exactly the class of
+// error /api/decide was hardened against.
+export function smokeShareOfTotal(part, total) {
+  return (part / total) * 100 * 100
+}
+
 // Every query param /api/decide understands, with the range each one is answerable
 // over. Written down rather than inferred, because the failure this prevents is the
 // expensive one: `?requests=200000` used to be accepted, silently ignored, and
