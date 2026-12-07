@@ -6,52 +6,22 @@ import { dirname, join } from 'node:path'
 
 import { ESTIMATE_DEFAULTS, decodeEstimateSearch, encodeEstimateSearch } from '../client/src/urlState.js'
 import { pricedGpus, pricedModels, servingPrecisionFor } from '../client/src/hwdata.js'
-import { WORKLOAD_SHAPES, deriveConcurrency, deriveWorkload, modelEconomics } from '../client/src/hwcalc.js'
+import { WORKLOAD_SHAPES } from '../client/src/hwcalc.js'
+import { calculateEstimate } from '../client/src/estimate.js'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const readJson = (p) => JSON.parse(readFileSync(join(root, p), 'utf8'))
 const models = pricedModels(readJson('server/paper-prices.json'))
 const gpu = pricedGpus(readJson('server/paper-gpu-prices.json')).find((g) => g.id === 'h100')
 
-const BASE = {
-  amortMonths: 36, kwhCost: 0.12, pue: 1.3, overheadPct: 15,
-  personnelMonthly: 3000, spacePerKwMonth: 150
-}
-
 // Compute the Decide view's economic estimate from a URL-restorable state object.
 function estimateForState(s) {
   const model = models.find((m) => m.id === s.modelId) || models[0]
   const shape = WORKLOAD_SHAPES.find((w) => w.id === s.shapeId) || WORKLOAD_SHAPES[0]
   const precision = s.precisionOverride || servingPrecisionFor(model).id
-  const derived = deriveWorkload({
-    dailyRequests: s.dailyRequests,
-    avgTokensIn: s.avgIn,
-    avgTokensOut: s.avgOut,
-    peakiness: s.peakiness
-  })
-  const byRequests = s.inputMode === 'requests'
-  const peakTokPerMin = byRequests ? derived.peakTokPerMin : s.rawPeak
-  const dutyPct = byRequests ? derived.dutyPct : s.rawDuty
-  const concurrency = deriveConcurrency({
-    peakTokPerMin,
-    avgTokensIn: s.avgIn,
-    avgTokensOut: s.avgOut
-  })
-  const opts = {
-    ...BASE,
-    peakTokPerMin,
-    dutyPct,
-    outputShare: derived.outputShare,
-    cacheHitPct: s.cacheHitPct,
-    batchPct: s.batchPct,
-    ctxTokens: shape.ctxTokens,
-    concurrency,
-    prefixReuse: shape.prefixReuse,
-    haFactor: s.sovereign ? 2 : 1
-  }
-  const rent = modelEconomics(model, gpu, precision, { ...opts, mode: 'rent' })
-  const own = modelEconomics(model, gpu, precision, { ...opts, mode: 'own' })
-  return own.selfHostMonthly < rent.selfHostMonthly ? own : rent
+  return calculateEstimate({
+    model, gpu, precision, shape, ...s
+  }).e
 }
 
 describe('shareable estimate URL state', () => {

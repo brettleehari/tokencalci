@@ -35,6 +35,7 @@
     "paper:whitepaper": "python3 scripts/make-paper-pdf.py docs/whitepaper.md --compact"
   },
   "dependencies": {
+    "@resvg/resvg-js": "^2.6.2",
     "express": "^5.3.0"
   },
   "devDependencies": {

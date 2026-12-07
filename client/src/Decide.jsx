@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { GPUS, PRECISIONS, pricedGpus, pricedModels, servingPrecisionFor } from './hwdata.js'
-import { modelEconomics, deriveWorkload, apiPricing, decomposeCost, fmtGB,
-         WORKLOAD_SHAPES, deriveConcurrency } from './hwcalc.js'
+import { modelEconomics, apiPricing, decomposeCost, fmtGB, WORKLOAD_SHAPES } from './hwcalc.js'
+import { calculateEstimate } from './estimate.js'
 import { frontierModels } from './pricing.js'
 import Decomposition, { Levers } from './Decomposition.jsx'
 import Thesis from './Thesis.jsx'
@@ -74,10 +74,6 @@ function downloadEstimate(ctx) {
   URL.revokeObjectURL(a.href)
 }
 
-const BASE = {
-  amortMonths: 36, kwhCost: 0.12, pue: 1.3, overheadPct: 15,
-  personnelMonthly: 3000, spacePerKwMonth: 150
-}
 // Peak-to-average ratio presets. Peakiness and duty cycle are the same knob from
 // two ends (duty = 1/peakiness), so stating traffic shape in plain terms gives us
 // the duty cycle for free — see deriveWorkload().
@@ -179,29 +175,17 @@ export default function Decide({ onNavigate, feed, gpuFeed, history, orInfo }) {
     peakiness, rawPeak, rawDuty, cacheHitPct, batchPct, sovereign, precisionOverride
   ])
 
-  const derived = useMemo(
-    () => deriveWorkload({ dailyRequests, avgTokensIn: avgIn, avgTokensOut: avgOut, peakiness }),
-    [dailyRequests, avgIn, avgOut, peakiness]
-  )
-  const byRequests = inputMode === 'requests'
-  const peakTokPerMin = byRequests ? derived.peakTokPerMin : rawPeak
-  const dutyPct = byRequests ? derived.dutyPct : rawDuty
-  const outputShare = derived.outputShare
-
-  // Concurrency follows from arrival rate and residency; it is not a free knob.
-  const concurrency = deriveConcurrency({ peakTokPerMin, avgTokensIn: avgIn, avgTokensOut: avgOut })
-  const baseOpts = {
-    ...BASE, peakTokPerMin, dutyPct, outputShare, cacheHitPct, batchPct,
-    ctxTokens: shape.ctxTokens, concurrency, prefixReuse: shape.prefixReuse,
-    haFactor: sovereign ? 2 : 1
-  }
-  const deps = [model, GPU, PRECISION, peakTokPerMin, dutyPct, outputShare, cacheHitPct, batchPct, sovereign, shapeId, concurrency]
-
-  const eRent = useMemo(() => modelEconomics(model, GPU, PRECISION, { ...baseOpts, mode: 'rent' }), deps)
-  const eOwn = useMemo(() => modelEconomics(model, GPU, PRECISION, { ...baseOpts, mode: 'own' }), deps)
-  // Auto-pick the cheaper hardware basis (no toggle — the 3D graph shows both).
-  const mode = eOwn.selfHostMonthly < eRent.selfHostMonthly ? 'own' : 'rent'
-  const e = mode === 'own' ? eOwn : eRent
+  const calculation = useMemo(() => calculateEstimate({
+    model, gpu: GPU, precision: PRECISION, shape, inputMode, dailyRequests,
+    avgIn, avgOut, peakiness, rawPeak, rawDuty, cacheHitPct, batchPct, sovereign
+  }), [
+    model, GPU, PRECISION, shape, inputMode, dailyRequests, avgIn, avgOut,
+    peakiness, rawPeak, rawDuty, cacheHitPct, batchPct, sovereign
+  ])
+  const {
+    derived, peakTokPerMin, dutyPct, outputShare, concurrency, baseOpts,
+    mode, e, ratio, economicWinner, monthlyTokens
+  } = calculation
 
   const decomp = useMemo(() => decomposeCost(e), [e])
 
@@ -223,10 +207,6 @@ export default function Decide({ onNavigate, feed, gpuFeed, history, orInfo }) {
     ]
     return terms.sort((x, y) => y.pct - x.pct)[0]
   }, [e])
-
-  const ratio = e.ratio
-  const economicWinner = e.winsSelfHost ? 'self' : 'api'
-  const monthlyTokens = peakTokPerMin * (dutyPct / 100) * 43200
 
   let verdict, cls, reason
   if (sovereign) {

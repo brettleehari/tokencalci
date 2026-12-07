@@ -132,6 +132,13 @@ describe('wildcard routes — the Express 5 breakage', () => {
     assert.equal(res.status, 200)
     assert.equal(res.headers.get('content-type')?.includes('text/html'), true)
   })
+
+  test('the static OG fallback is a PNG', { skip: !hasDist && 'dist not built' }, async () => {
+    const res = await fetch(`${BASE}/og.png`)
+    assert.equal(res.status, 200)
+    assert.equal(res.headers.get('content-type')?.includes('image/png'), true)
+    assert.equal(Buffer.from(await res.arrayBuffer()).subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
+  })
 })
 
 // A missing frontend build must be loud, because the implicit version was a silent
