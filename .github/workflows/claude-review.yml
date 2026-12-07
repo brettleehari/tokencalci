@@ -59,6 +59,35 @@ permissions:
   issues: write
 
 jobs:
+  # `secrets` IS NOT AVAILABLE IN A JOB-LEVEL `if`. Putting it there does not
+  # evaluate false — it makes the whole workflow file invalid, and GitHub reports
+  # that as a `startup_failure` on push with no job and no error text. I did
+  # exactly that and it broke every run of this workflow for 45 minutes before the
+  # shape of the failure gave it away: event=push on a workflow with no push
+  # trigger, conclusion=failure, zero steps.
+  #
+  # This is the second time this repository has been bitten by an opaque
+  # startup_failure; the first is still open as #42. Reading a secret into a job
+  # OUTPUT and gating on that is the supported way, because `secrets` is available
+  # in a step.
+  preflight:
+    runs-on: ubuntu-latest
+    outputs:
+      configured: ${{ steps.check.outputs.configured }}
+    steps:
+      - id: check
+        env:
+          OAUTH: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          APIKEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -n "$OAUTH" ] || [ -n "$APIKEY" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "A review token is configured."
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "No review token configured; the review job will skip."
+          fi
+
   review:
     # Skip bots, skip drafts, and skip comments that are not addressed to Claude,
     # before spending anything. The action checks the trigger phrase too, but
@@ -81,8 +110,9 @@ jobs:
     # ignore the list, which is the exact failure this repository has already
     # written down twice (dependabot-auto-merge.yml, keep-warm.yml). Skipped is
     # honest. Red is a lie about the state of the branch.
+    needs: preflight
     if: |
-      (secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.ANTHROPIC_API_KEY != '') &&
+      needs.preflight.outputs.configured == 'true' &&
       github.actor != 'dependabot[bot]' &&
       github.event.sender.type != 'Bot' &&
       (github.event_name == 'pull_request' ||
