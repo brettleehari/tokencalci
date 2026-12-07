@@ -64,9 +64,9 @@ describe('estimate OG cards', () => {
 
   test('escapes card text and rewrites absolute OG and Twitter metadata', () => {
     const card = buildEstimateCard('?model=qwen-72b&req=500000', { feed, gpuFeed, orSnap })
-    const svg = renderEstimateCardSvg({ ...card, model: '<script>&' })
-    assert.match(svg, /&lt;script&gt;&amp;/)
-    assert.doesNotMatch(svg, /<script>/)
+    const svg = renderEstimateCardSvg({ ...card, model: '<SCRIPT>&' })
+    assert.match(svg, /&lt;SCRIPT&gt;&amp;/)
+    assert.doesNotMatch(svg, /<script>/i)
 
     const html = renderOgHtml(template, card, 'https://preview.example')
     assert.match(html, /property="og:url" content="https:\/\/preview\.example\/\?model=qwen-72b&amp;req=500000"/)

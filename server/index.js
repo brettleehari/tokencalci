@@ -271,7 +271,31 @@ const ogService = createOgService({
   }
 })
 
-app.get('/og.png', async (req, res, next) => {
+const OG_WINDOW_MS = 60 * 1000
+const OG_MAX_PER_WINDOW = 60
+const ogHits = new Map()
+
+function ogRateLimited(ip) {
+  const now = Date.now()
+  const hits = (ogHits.get(ip) || []).filter((t) => now - t < OG_WINDOW_MS)
+  hits.push(now)
+  ogHits.set(ip, hits)
+  if (ogHits.size > 5000) ogHits.clear()
+  return hits.length > OG_MAX_PER_WINDOW
+}
+
+function limitDynamicOg(req, res, next) {
+  if (!queryStringFromUrl(req.originalUrl)) return next()
+
+  const ip = (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.ip || 'unknown'
+  if (ogRateLimited(ip)) {
+    res.set('Retry-After', '60')
+    return res.status(429).type('text').send('Too many dynamic estimate previews. Try again in 60 seconds.')
+  }
+  next()
+}
+
+app.get('/og.png', limitDynamicOg, async (req, res, next) => {
   const search = queryStringFromUrl(req.originalUrl)
   if (!search) return next()
 
@@ -293,7 +317,7 @@ app.get('/og.png', async (req, res, next) => {
   }
 })
 
-app.get('/', async (req, res, next) => {
+app.get('/', limitDynamicOg, async (req, res, next) => {
   const search = queryStringFromUrl(req.originalUrl)
   if (!search) return next()
 

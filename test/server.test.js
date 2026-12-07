@@ -139,6 +139,21 @@ describe('wildcard routes — the Express 5 breakage', () => {
     assert.equal(res.headers.get('content-type')?.includes('image/png'), true)
     assert.equal(Buffer.from(await res.arrayBuffer()).subarray(0, 8).toString('hex'), '89504e470d0a1a0a')
   })
+
+  test('dynamic OG previews are rate-limited per forwarded IP', async () => {
+    const results = await Promise.all(Array.from({ length: 61 }, async () => {
+      const res = await fetch(`${BASE}/og.png?model=qwen-72b`, {
+        headers: { 'x-forwarded-for': '198.51.100.42' }
+      })
+      const status = res.status
+      const retryAfter = res.headers.get('retry-after')
+      await res.arrayBuffer()
+      return { status, retryAfter }
+    }))
+    const limited = results.filter((result) => result.status === 429)
+    assert.equal(limited.length, 1)
+    assert.equal(limited[0].retryAfter, '60')
+  })
 })
 
 // A missing frontend build must be loud, because the implicit version was a silent
