@@ -31,7 +31,7 @@ import { buildShareLinks } from './shareLinks.js'
 //
 // Export helpers. A calculator whose answer cannot leave the page is a toy —
 // the estimate has to survive into a doc, a ticket, or a budget conversation.
-function estimateSummary({ model, e, mode, monthlyTokens, dutyPct, peakTokPerMin, feed, precision, precisionBasis, sovereign }) {
+function estimateSummary({ model, e, mode, monthlyTokens, dutyPct, peakTokPerMin, feed, precision, precisionBasis, sovereign, url }) {
   // Under a data-residency constraint the neocloud is not an option, so the cheaper
   // number is not the answer. Exporting "Neocloud API" on this path contradicted the
   // verdict on screen and put the forbidden option into the user's board deck.
@@ -49,12 +49,13 @@ function estimateSummary({ model, e, mode, monthlyTokens, dutyPct, peakTokPerMin
         : e.breakEvenExceedsCapacity ? ' (no volume this fleet can serve reaches it)' : ''),
     ``,
     `Prices as of ${feed?.asOf || 'unknown'}. Served at ${precision}${precisionBasis ? ` (${precisionBasis})` : ''}. Throughput is fitted to third-party vLLM benchmarks (see: where every number comes from).`,
-    `plimsoll`
+    `Open this estimate: ${url}`,
+    `plimsoll — ${model.label} self-host vs neocloud`
   ].join('\n')
 }
 
 function downloadEstimate(ctx) {
-  const { model, e, mode, monthlyTokens, dutyPct, peakTokPerMin, feed, second, precision, precisionBasis, sovereign } = ctx
+  const { model, e, mode, monthlyTokens, dutyPct, peakTokPerMin, feed, second, precision, precisionBasis, sovereign, url } = ctx
   const blob = new Blob([JSON.stringify({
     model: { id: model.id, label: model.label, params: model.params, licence: model.license },
     workload: { peakTokPerMin, dutyPct, monthlyTokens },
@@ -63,6 +64,7 @@ function downloadEstimate(ctx) {
     breakEven: { dutyPct: e.breakEvenDuty > 1 ? null : e.breakEvenDuty * 100, tokensPerDay: Number.isFinite(e.breakEvenTokensPerDay) ? e.breakEvenTokensPerDay : null, paybackMonths: e.paybackMonths },
     secondSource: second || null,
     pricesAsOf: feed?.asOf || null,
+    url: url || null,
     precision,
     precisionBasis,
     sovereignRequired: !!sovereign,
@@ -548,10 +550,10 @@ export default function Decide({ onNavigate, feed, gpuFeed, history, orInfo }) {
           sub={`${money(sovereign ? e.selfHostPer1M : Math.min(e.selfHostPer1M, e.apiPer1M))}/1M · prices as of ${feed?.asOf || '—'}`}
           actions={
             <>
-              <button onClick={() => copyEstimate({ model, e, mode, monthlyTokens, dutyPct, peakTokPerMin, feed, precision: PRECISION, precisionBasis: native.label, sovereign })}>
+              <button onClick={() => copyEstimate({ model, e, mode, monthlyTokens, dutyPct, peakTokPerMin, feed, precision: PRECISION, precisionBasis: native.label, sovereign, url: estimateUrl })}>
                 {copied ? 'Copied' : 'Copy summary'}
               </button>
-              <button onClick={() => downloadEstimate({ model, e, mode, monthlyTokens, dutyPct, peakTokPerMin, feed, second, precision: PRECISION, precisionBasis: native.label, sovereign })}>
+              <button onClick={() => downloadEstimate({ model, e, mode, monthlyTokens, dutyPct, peakTokPerMin, feed, second, precision: PRECISION, precisionBasis: native.label, sovereign, url: estimateUrl })}>
                 Download JSON
               </button>
               <a href={shareLinks.x} target="_blank" rel="noopener noreferrer" aria-label="Share estimate on X (opens in a new tab)">
