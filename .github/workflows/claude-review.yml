@@ -159,8 +159,18 @@ jobs:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           github_token: ${{ secrets.GITHUB_TOKEN }}
           allow_fork_prs: 'true'
+          # A review nobody can read is the same as no review. With this off, the
+          # first configured run finished clean in five turns, cost $0.07, and
+          # posted nothing at all — "No buffered inline comments" — against a
+          # branch carrying two deliberately planted defects.
+          track_progress: 'true'
           prompt: |
             Review this pull request for the plimsoll repository.
+
+            POST YOUR FINDINGS ON THE PULL REQUEST. Leave inline comments on the
+            lines they concern, and one short summary comment. A review that
+            reaches a conclusion and does not publish it has done nothing, and
+            that is exactly what the first run of this workflow did.
 
             Read `.github/REVIEW.md` first and apply it. It lists ten traps specific
             to this project, each of which has already caused a real failure here —
@@ -175,7 +185,11 @@ jobs:
 
             Report only findings you can point at a line for. If the change is clean,
             say so briefly rather than inventing something — a review that always
-            finds three things teaches people to ignore it.
+            finds three things teaches people to ignore it. But say SOMETHING: a
+            silent pass is indistinguishable from a broken bot.
+
+            Keep it short. A contributor skims a review; a wall of text buries the
+            one thing they need to change.
 
             Do not comment on formatting, import order, or anything a linter catches.
 
