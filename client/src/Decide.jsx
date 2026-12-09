@@ -20,7 +20,7 @@ import Catalog from './Catalog.jsx'
 import Sources from './Sources.jsx'
 import { decodeEstimateSearch, encodeEstimateSearch } from './urlState.js'
 import { buildShareLinks } from './shareLinks.js'
-
+import { estimateMarkdown } from './estimateMarkdown.js'
 // NOTE FOR ANYONE EDITING THIS FILE. It contains several sibling components
 // (Top10Chart, CostDutyChart, PriceProvenance, FrontierCompare) plus these two
 // module-level helpers. Three separate times, a value has been moved from module
@@ -118,10 +118,26 @@ export default function Decide({ onNavigate, feed, gpuFeed, history, orInfo }) {
   const [cacheHitPct, setCacheHit] = useState(initialUrl.cacheHitPct)
   const [batchPct, setBatch] = useState(initialUrl.batchPct)
   const [copied, setCopied] = useState(false)
+  const [markdownCopied, setMarkdownCopied] = useState(false)
 
   const copyEstimate = (ctx) => {
     navigator.clipboard?.writeText(estimateSummary(ctx)).then(
       () => { setCopied(true); setTimeout(() => setCopied(false), 1600) },
+      () => {}
+    )
+  }
+
+
+    const copyMarkdownEstimate = (ctx) => {
+    const write = navigator.clipboard?.writeText(estimateMarkdown(ctx))
+
+    if (!write) return
+
+    write.then(
+      () => {
+        setMarkdownCopied(true)
+        setTimeout(() => setMarkdownCopied(false), 1600)
+      },
       () => {}
     )
   }
@@ -316,7 +332,7 @@ export default function Decide({ onNavigate, feed, gpuFeed, history, orInfo }) {
             options={[{ id: 'requests', label: 'Requests & tokens' }, { id: 'peak', label: 'Peak & duty cycle' }]}
           />
 
-          {byRequests ? (
+          {inputMode === 'requests' ? (
             <>
               <Field label="Requests per day">
                 <input type="number" step="10000" min="0" value={dailyRequests}
@@ -553,6 +569,11 @@ export default function Decide({ onNavigate, feed, gpuFeed, history, orInfo }) {
               <button onClick={() => copyEstimate({ model, e, mode, monthlyTokens, dutyPct, peakTokPerMin, feed, precision: PRECISION, precisionBasis: native.label, sovereign, url: estimateUrl })}>
                 {copied ? 'Copied' : 'Copy summary'}
               </button>
+
+<button onClick={() => copyMarkdownEstimate({ model, e, mode, monthlyTokens, dutyPct, peakTokPerMin, feed, precision: PRECISION, precisionBasis: native.label, sovereign, url: estimateUrl })}>
+  {markdownCopied ? 'Copied Markdown' : 'Copy as Markdown'}
+</button>
+
               <button onClick={() => downloadEstimate({ model, e, mode, monthlyTokens, dutyPct, peakTokPerMin, feed, second, precision: PRECISION, precisionBasis: native.label, sovereign, url: estimateUrl })}>
                 Download JSON
               </button>
