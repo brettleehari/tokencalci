@@ -25,9 +25,7 @@ and shows every number's source and confidence.
 > The grade is not awarded for fetching something from a feed — that is `observed`,
 > and relabelling it was a correction this project had to make against itself.
 
-<!-- TODO: demo GIF. Record a 15-20s capture of entering a workload and reading the
-     verdict, save as docs/figures/demo.gif, and replace this comment with:
-     ![plimsoll walking through a workload to a self-host-versus-rent verdict](docs/figures/demo.gif) -->
+![plimsoll walking through a workload to a self-host-versus-rent verdict](docs/figures/demo.gif)
 
 ## Why this exists
 
