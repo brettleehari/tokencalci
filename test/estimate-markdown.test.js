@@ -39,7 +39,7 @@ test('creates a Markdown estimate with costs, verdict, and source details', () =
   assert.match(markdown, /50% duty/)
   assert.match(markdown, /2026-12-07/)
   assert.match(markdown, /fp8/)
-  assert.match(markdown, /https:\/\/example\.com\/estimate/)
+  assert.ok(markdown.includes('https://example.com/estimate'))
 })
 
 test('data residency makes self-host the required option', () => {
