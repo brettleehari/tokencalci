@@ -559,10 +559,17 @@ export default function Decide({ onNavigate, feed, gpuFeed, history, orInfo }) {
       </Rail>
       </Workspace>
 
-      {/* Everything that used to be its own tab, folded in as depth. A visitor
-          who wants the answer never sees these; a practitioner opens the one
-          they need without leaving the page. */}
-      <div className="folded">
+<div className="print-footer">
+  <span>
+    Estimate URL: <a href={estimateUrl}>{estimateUrl}</a>
+  </span>
+  <span>Prices as of {feed?.asOf || 'unknown'}</span>
+</div>
+
+{/* Everything that used to be its own tab, folded in as depth. A visitor
+    who wants the answer never sees these; a practitioner opens the one
+    they need without leaving the page. */}
+<div className="folded">
         <Disclosure
           id="advanced-assumptions"
           openSignal={revealed.hardware || 0}

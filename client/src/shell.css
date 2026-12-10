@@ -981,3 +981,132 @@
 
 .sub-done { margin: 14px 0 0; font-size: 13.5px; font-weight: 600; color: var(--good); }
 .sub-error { margin: 10px 0 0; font-size: 12.5px; line-height: 1.6; color: var(--bad); }
+
+
+
+/* Print stylesheet — Issue #51 */
+
+.print-footer {
+  display: none;
+}
+
+@page {
+  size: A4 portrait;
+  margin: 10mm;
+}
+
+@media print {
+  html,
+  body,
+  #root {
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  body {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Hide application navigation and non-estimate content */
+  .app-bar,
+  .app-nav,
+  .app-bar-right,
+  .ws-config,
+  .thesis,
+  .answer,
+  .findings,
+  .folded,
+  .rail-actions,
+  .caveats,
+.sub,
+main.app-main > footer,
+  .app-bar,
+  .app-nav,
+  .app-bar-right,
+  .ws-config,
+  .thesis,
+  .answer,
+  .findings,
+  .folded,
+  .rail-actions,
+  .caveats,
+  .sub,
+  main.app-main > footer,
+  .cta {
+    display: none !important;
+  }
+
+  /* Use the full printable page width */
+  .app-main {
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .ws {
+    display: block !important;
+    width: 100% !important;
+  }
+
+  .ws-rail {
+    position: static !important;
+    width: 100% !important;
+    max-width: none !important;
+  }
+
+  .ws-rail-inner {
+    max-height: none !important;
+    height: auto !important;
+    display: block !important;
+    overflow: visible !important;
+    background: #fff !important;
+    color: #000 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .rail-scroll {
+    overflow: visible !important;
+  }
+
+  .rail-verdict,
+  .rail-group,
+  .rail-note,
+  .rail-bottom {
+    break-inside: avoid;
+    background: #fff !important;
+    color: #000 !important;
+    border-color: #ccc !important;
+  }
+
+  .rail-bottom {
+    margin-top: 0 !important;
+  }
+
+  .rail-line-value,
+  .rail-headline,
+  .rail-bottom-value,
+  .rail-bottom-label {
+    color: #000 !important;
+  }
+
+  /* Print estimate URL and date */
+  .print-footer {
+    display: flex !important;
+    flex-direction: column;
+    gap: 5px;
+    margin-top: 12px;
+    padding-top: 8px;
+    border-top: 1px solid #000;
+    color: #000 !important;
+    font-size: 9pt;
+    break-inside: avoid;
+  }
+
+  .print-footer a {
+    color: #000 !important;
+    overflow-wrap: anywhere;
+  }
+}
