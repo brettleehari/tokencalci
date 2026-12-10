@@ -252,6 +252,28 @@ describe('data endpoints', () => {
   })
 })
 
+describe('SVG model badges', () => {
+  test('a known model returns a dated SVG badge with an estimate link', async () => {
+    const res = await fetch(`${BASE}/badge/llama-70b.svg`)
+
+    assert.equal(res.status, 200)
+    assert.match(res.headers.get('content-type') ?? '', /image\/svg\+xml/)
+
+    const svg = await res.text()
+    assert.match(svg, /llama-70b/)
+    assert.match(svg, /\$0\.27 \/ 1M tokens/)
+    assert.match(svg, /as of 2026-12-06/)
+    assert.match(svg, /https:\/\/plimsoll\.onrender\.com\/\?model=llama-70b/)
+  })
+
+  test('an unknown model returns 404 instead of inventing a price', async () => {
+    const res = await fetch(`${BASE}/badge/unknown-model.svg`)
+
+    assert.equal(res.status, 404)
+    assert.match(await res.text(), /No committed snapshot price/)
+  })
+})
+
 // Every case below was found by walking the API as a machine consumer would —
 // no human reading the docs, only the JSON. All of them returned HTTP 200 with a
 // fluent, confidently wrong answer, which is the one failure mode a caller cannot
