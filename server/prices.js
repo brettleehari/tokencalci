@@ -41,7 +41,7 @@ function round(n) {
   return Math.round(n * 1e6) / 1e6
 }
 
-async function loadSnapshot() {
+export async function loadSnapshot() {
   const txt = await readFile(join(__dirname, 'snapshot.json'), 'utf8')
   return JSON.parse(txt)
 }

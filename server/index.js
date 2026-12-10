@@ -5,7 +5,8 @@ import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { isIP } from 'node:net'
 import { dirname, join, resolve } from 'node:path'
-import { getPrices } from './prices.js'
+import { getPrices, loadSnapshot } from './prices.js'
+import { pricedModels } from '../client/src/hwdata.js'
 import { historyPayload } from './history.js'
 import { getGpuPrices } from './gpuprices.js'
 import { getSnapshot } from './openrouter.js'
@@ -293,6 +294,62 @@ const dynamicOgRateLimit = rateLimit({
 })
 
 app.use(dynamicOgRateLimit)
+
+app.get('/badge/:model.svg', async (req, res, next) => {
+  try {
+    // Always use the committed snapshot, never the live feed.
+    const snapshot = await loadSnapshot()
+    const model = pricedModels(snapshot).find(
+      (item) => item.id === req.params.model
+    )
+
+    // Do not silently use manually curated fallback prices.
+    if (!model || !model.livePrice || !Number.isFinite(model.apiPer1M)) {
+      return res.status(404).type('text').send(
+        'No committed snapshot price available for this model'
+      )
+    }
+
+    const escapeXml = (value) =>
+      String(value).replace(/[<>&'"]/g, (char) => ({
+        '<': '&lt;',
+        '>': '&gt;',
+        '&': '&amp;',
+        '"': '&quot;',
+        "'": '&apos;'
+      })[char])
+
+    const price = `$${model.apiPer1M.toFixed(2)}`
+    const date = escapeXml(snapshot.asOf)
+    const modelId = escapeXml(model.id)
+    const estimateUrl = escapeXml(
+      `https://plimsoll.onrender.com/?model=${encodeURIComponent(model.id)}`
+    )
+
+    const svg = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="520" height="64" viewBox="0 0 520 64"
+     role="img" aria-labelledby="title desc">
+  <title id="title">${modelId}: ${price} per 1M tokens</title>
+  <desc id="desc">75% input and 25% output pricing, as of ${date}. Click for the full estimate.</desc>
+  <a href="${estimateUrl}">
+    <rect width="520" height="64" rx="8" fill="#202938"/>
+    <text x="16" y="25" fill="#ffffff"
+          font-family="Arial,sans-serif" font-size="14"
+          font-weight="bold">Plimsoll · ${modelId}</text>
+    <text x="16" y="47" fill="#cbd5e1"
+          font-family="Arial,sans-serif" font-size="12">${price} / 1M tokens · 75/25 input/output · as of ${date}</text>
+  </a>
+</svg>`
+
+    res.type('image/svg+xml')
+    res.set('Cache-Control', 'public, max-age=3600, stale-while-revalidate=86400')
+    res.set('X-Price-As-Of', snapshot.asOf)
+    return res.send(svg)
+  } catch (err) {
+    return next(err)
+  }
+})
 
 app.get('/og.png', async (req, res, next) => {
   const search = queryStringFromUrl(req.originalUrl)
