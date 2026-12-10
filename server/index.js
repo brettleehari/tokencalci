@@ -339,6 +339,8 @@ app.get('/', async (req, res, next) => {
   }
 })
 
+app.use('/schema', express.static(join(__dirname, '..', 'schema'), { fallthrough: false }))
+
 app.use(express.static(dist))
 
 // Final middleware rather than app.get('*'), for the same path-to-regexp reason.

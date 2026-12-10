@@ -92,6 +92,16 @@ describe('the server starts and routes resolve', () => {
     assert.equal(res.headers.get('content-type')?.includes('application/json'), true)
   })
 
+  test('the measurement schema is served as JSON', async () => {
+    const res = await fetch(`${BASE}/schema/measurement.schema.json`)
+
+    assert.equal(res.status, 200)
+    assert.equal(res.headers.get('content-type')?.includes('application/json'), true)
+
+    const schema = await res.json()
+    assert.equal(schema.$id, 'https://plimsoll.onrender.com/schema/measurement.schema.json')
+  })
+
   test('API responses carry the CORS header', async () => {
     const res = await fetch(`${BASE}/api/health`)
     assert.equal(res.headers.get('access-control-allow-origin'), '*')
