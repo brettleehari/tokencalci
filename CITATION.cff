@@ -47,8 +47,8 @@ license:
   - Apache-2.0
   - CC-BY-4.0
 license-url: 'https://github.com/openplimsoll/plimsoll/blob/main/LICENSE-CONTENT'
-version: 1.0.0
-date-released: '2026-08-25'
+version: 0.1.0
+date-released: '2026-12-02'
 references:
   - type: article
     title: >-

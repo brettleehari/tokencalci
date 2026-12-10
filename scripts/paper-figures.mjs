@@ -64,8 +64,8 @@ const f2 = (n) => (n == null || !isFinite(n) ? '—' : n.toFixed(2))
 
 console.log('PAPER FIGURES — plimsoll')
 console.log(`prices as of ${feed.asOf} · GPU feed ${gpuFeed.asOf || gpuFeed.feed?.asOf || 'constants'} · openrouter snapshot ${orSnap.fetchedAt?.slice(0,10)}`)
-console.log(`workload: ${CFG.dailyRequests.toLocaleString()} req/day, ${CFG.avgTokensIn} in / ${CFG.avgTokensOut} out,`)
-console.log(`peakiness ${CFG.peakiness} => ${Math.round(w.peakTokPerMin).toLocaleString()} tok/min peak, ${w.dutyPct.toFixed(1)}% duty`)
+console.log(`workload: ${CFG.dailyRequests.toLocaleString('en-US')} req/day, ${CFG.avgTokensIn} in / ${CFG.avgTokensOut} out,`)
+console.log(`peakiness ${CFG.peakiness} => ${Math.round(w.peakTokPerMin).toLocaleString('en-US')} tok/min peak, ${w.dutyPct.toFixed(1)}% duty`)
 console.log(`hardware: ${gpu.name} @ $${gpu.rentHr}/hr (${gpu.rentSource}), capex $${gpu.capex}, ${CFG.amortMonths}mo amortisation`)
 console.log(`staffing $${CFG.personnelMonthly}/mo · overhead ${CFG.overheadPct}% · HA ${CFG.haFactor}x · duty from traffic shape`)
 
