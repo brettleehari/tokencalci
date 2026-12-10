@@ -1,20 +1,22 @@
+
 // Ties the paper's PROSE to the transcript its tables are generated from.
 //
 // §11 of the paper states the rule: "Any discrepancy between a figure here and
-// that script's output is an error in this paper." Nothing enforced it, and the
-// paper drifted from its own generator for weeks.
+// that script's output is an error in this paper." Nothing enforced it, and
+// the paper drifted from its own generator for weeks.
 //
 // What happened: an authenticated OpenRouter re-pull flipped Gemma 4 31B's modal
 // serving precision from int4 to fp8 (commit 85283a7). The golden transcript was
 // regenerated and accepted with `npm run test:update`, which is correct — the
-// transcript is supposed to move when the inputs move. Seven figures in the prose
-// were never chased, so the paper went on describing an int4 fleet the model no
-// longer produced: an 87 GB replica instead of 106 GB, a 0.13x cost floor instead
-// of 0.19x, a 79% KV share instead of 65%, and three catalogue counts.
+// transcript is supposed to move when the inputs move. Seven figures in the
+// prose were never chased, so the paper went on describing an int4 fleet the
+// model no longer produced: an 87 GB replica instead of 106 GB, a 0.13x cost
+// floor instead of 0.19x, a 79% KV share instead of 65%, and three catalogue
+// counts.
 //
-// golden-figures.test.js guards the transcript against the code. paper-consistency
-// .test.js guards retracted phrases and the DOI. Neither guards a number a human
-// typed into a sentence, which is the gap all seven fell through.
+// golden-figures.test.js guards the transcript against the code.
+// paper-consistency.test.js guards retracted phrases and the DOI. Neither guards
+// a number a human typed into a sentence, which is the gap all seven fell through.
 //
 // A failure here means one of two things, and they have different fixes:
 //   - you changed the cost model, and the paper now needs updating to match
@@ -70,7 +72,7 @@ describe('the paper agrees with the script that generates its tables', () => {
   })
 
   test('§6 Table 6 states the memory decomposition the model computes', () => {
-    const [, , weights, kv, other, total] = t6  // served, weights, KV, other, TOTAL
+    const [, , weights, kv, other, total] = t6 // served, weights, KV, other, TOTAL
     const row = paper.match(/^\| Gemma 4 31B \| (\d+) GB \| (\d+) GB \| (\d+) GB \| \*\*(\d+) GB\*\* \| \d+ GB \|$/m)
     assert.ok(row, '§6 Gemma VRAM row not found')
     assert.deepEqual(row.slice(1, 5), [weights, kv, other, total])
@@ -180,5 +182,37 @@ describe('the paper agrees with the script that generates its tables', () => {
   test('references are numbered in order', () => {
     const refs = [...paper.slice(paper.indexOf('## References')).matchAll(/^(\d+)\. /gm)].map((m) => +m[1])
     assert.deepEqual(refs, [...refs].sort((a, b) => a - b), 'the reference list is out of order')
+  })
+
+  test('Zenodo and citation metadata agree with generated cost figures and price history', () => {
+    const zenodo = JSON.parse(readFileSync(join(ROOT, '.zenodo.json'), 'utf8'))
+    const citation = readFileSync(join(ROOT, 'CITATION.cff'), 'utf8')
+    const history = JSON.parse(readFileSync(join(ROOT, 'server', 'paper-price-history.json'), 'utf8'))
+
+    const table1 = golden.split('TABLE 1')[1].split('floor =')[0]
+    const rows = [...table1.matchAll(
+      /^.+?\s+\S+\s+\d+\s+\d+GB\s+\d+gpu\s+[\d.]+\s+([\d.]+)×\s+[\d.]+\s+([\d.]+)×\s+\w+$/gm
+    )]
+
+    assert.ok(rows.length > 0, 'TABLE 1 cost rows not found')
+
+    const floor = rows.map((row) => Number(row[1]))
+    const loaded = rows.map((row) => Number(row[2]))
+
+    const floorMin = Math.min(...floor).toFixed(2)
+    const floorMax = Math.max(...floor).toFixed(2)
+    const loadedMin = (Math.round(Math.min(...loaded) * 10) / 10).toFixed(1)
+    const loadedMax = (Math.round(Math.max(...loaded) * 10) / 10).toFixed(1)
+
+    assert.equal(history.series.length, 21)
+
+    assert.ok(zenodo.description.includes(`${floorMin}&times; to ${floorMax}&times;`))
+    assert.ok(zenodo.description.includes(`${loadedMin}&times; to ${loadedMax}&times;`))
+    assert.ok(zenodo.description.includes('21-point per-model API price series'))
+    assert.ok(zenodo.description.includes('in every case the silicon is cheaper than renting'))
+
+    assert.ok(citation.includes(`${floorMin}x to ${floorMax}x`))
+    assert.ok(citation.includes(`${loadedMin}x to ${loadedMax}x`))
+    assert.ok(citation.includes('21-point per-model price series'))
   })
 })

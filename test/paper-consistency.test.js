@@ -63,7 +63,7 @@ const SKIP = new Set(['node_modules', 'dist', '.git'])
 // keeps its own revision history, review-actions.md records what reviewers said at the
 // time, and this file names the retracted phrases on purpose.
 const EXEMPT = new Set([
-  relative(ROOT, PAPER),
+ relative(ROOT, PAPER).replace(/\\/g, '/'),
   'test/paper-consistency.test.js',
   'docs/review-actions.md'
 ])
@@ -81,7 +81,7 @@ function walk(dir, out = []) {
 const files = [
   ...SEARCH_DIRS.flatMap((d) => { try { return walk(join(ROOT, d)) } catch { return [] } }),
   ...SEARCH_FILES.map((f) => join(ROOT, f))
-].filter((f) => !EXEMPT.has(relative(ROOT, f)))
+].filter((f) => !EXEMPT.has(relative(ROOT, f).replace(/\\/g, '/')))
 
 describe('the app says nothing the paper has retracted', () => {
   for (const { phrase, why, say } of RETRACTED) {
