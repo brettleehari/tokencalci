@@ -62,7 +62,16 @@ services:
   - type: web
     name: plimsoll
     runtime: node
-    plan: free
+    # starter, NOT free, and this line is load-bearing.
+    #
+    # A connected Blueprint is the source of truth for the fields it declares, so
+    # `plan: free` here silently reverts an upgrade made in the dashboard. The
+    # upgrade was paid for and then undone by the next sync.
+    #
+    # Paid also means no sleep, which is why keep-warm.yml is disabled: it existed
+    # to stop a free instance sleeping, and spending two services' worth of free
+    # hours to avoid a cold start is what suspended the account in the first place.
+    plan: starter
     # --include=dev is required: vite/react are devDependencies (bundled into dist
     # at build time, not needed at runtime), and Render's Node runtime defaults
     # NODE_ENV=production, which would skip them and fail the build.
@@ -81,19 +90,20 @@ services:
     name: tokencalci
     runtime: node
     plan: free
-    # STILL BUILDS, and must keep building until REDIRECT_TO below is live.
+    # Free and ASLEEP on purpose. A sleeping instance bills almost nothing; this
+    # only wakes when somebody follows an old link, pays one cold start, and gets
+    # redirected. That is the right trade for links that are printed in a DOI'd
+    # paper and can never be edited.
     #
-    # This was briefly `npm install --omit=dev`, on the reasoning that a service
-    # which only issues 301s never reads dist/. That is true once it forwards, and
-    # it does not forward yet — REDIRECT_TO stays commented out until `plimsoll`
-    # exists. So while this service is still the real site, it must build.
+    # keep-warm must stay disabled against this service. Holding two instances
+    # permanently awake on a 750-hour allowance is what caused the suspension.
     #
-    # The build command and REDIRECT_TO are ONE change, not two: a service may skip
-    # the build only once something else is serving the page. Flip them together.
-    #
-    # (For the record: this edit DID take the live page down, via a blueprint sync
-    # that landed before the transfer. See the header.)
-    buildCommand: npm install --include=dev && npm run build
+    # No build. The redirect middleware runs before static handling, so dist/ is
+    # never read, and skipping vite means a frontend build break cannot take the
+    # forwarder down with it. Flipped together with REDIRECT_TO below, because a
+    # service may skip the build only once something else serves the page — and
+    # plimsoll now does.
+    buildCommand: npm install --omit=dev
     startCommand: npm start
     # Must stay /api/health, which server/index.js exempts from redirecting. If this
     # path 301'd, Render could mark the service unhealthy and stop it — deleting the
@@ -102,10 +112,5 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "20"
-      # ── PHASE 2. Uncomment only once plimsoll.onrender.com answers 200 ──────────
-      #
-      # And in the same change, set buildCommand above to `npm install --omit=dev`.
-      # They go together; see the note on buildCommand.
-      #
-      # - key: REDIRECT_TO
-      #   value: plimsoll.onrender.com
+      - key: REDIRECT_TO
+        value: plimsoll.onrender.com
