@@ -92,6 +92,16 @@ describe('the server starts and routes resolve', () => {
     assert.equal(res.headers.get('content-type')?.includes('application/json'), true)
   })
 
+  test('the measurement schema is served as JSON', async () => {
+    const res = await fetch(`${BASE}/schema/measurement.schema.json`)
+
+    assert.equal(res.status, 200)
+    assert.equal(res.headers.get('content-type')?.includes('application/json'), true)
+
+    const schema = await res.json()
+    assert.equal(schema.$id, 'https://plimsoll.onrender.com/schema/measurement.schema.json')
+  })
+
   test('API responses carry the CORS header', async () => {
     const res = await fetch(`${BASE}/api/health`)
     assert.equal(res.headers.get('access-control-allow-origin'), '*')
@@ -267,6 +277,28 @@ describe('data endpoints', () => {
     // Live or fallback, the contract is that a price never appears undated.
     assert.match(body.asOf ?? '', /^\d{4}-\d{2}-\d{2}$/, 'prices must be dated')
     assert.ok(typeof body.live === 'boolean', 'the response must say whether it is live')
+  })
+})
+
+describe('SVG model badges', () => {
+  test('a known model returns a dated SVG badge with an estimate link', async () => {
+    const res = await fetch(`${BASE}/badge/llama-70b.svg`)
+
+    assert.equal(res.status, 200)
+    assert.match(res.headers.get('content-type') ?? '', /image\/svg\+xml/)
+
+    const svg = await res.text()
+    assert.match(svg, /llama-70b/)
+    assert.match(svg, /\$0\.27 \/ 1M tokens/)
+    assert.match(svg, /as of 2026-12-06/)
+    assert.match(svg, /https:\/\/plimsoll\.onrender\.com\/\?model=llama-70b/)
+  })
+
+  test('an unknown model returns 404 instead of inventing a price', async () => {
+    const res = await fetch(`${BASE}/badge/unknown-model.svg`)
+
+    assert.equal(res.status, 404)
+    assert.match(await res.text(), /No committed snapshot price/)
   })
 })
 

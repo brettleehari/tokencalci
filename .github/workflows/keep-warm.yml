@@ -37,9 +37,21 @@
 # Tracked as issue #34.
 name: Keep warm
 
+# ── DISABLED 2026-12-10 ───────────────────────────────────────────────────────
+# Both Render services returned "Service Suspended" (503 on every path, API
+# included). The likely cause is the free tier's 750 instance-hours PER ACCOUNT:
+# two services held permanently awake by this cron is roughly 1460 hours a month.
+#
+# This workflow exists to stop a service sleeping. On a one-service deployment that
+# traded a cold start for some free hours. On two it spends about double the
+# allowance, and the thing it was protecting went down hard instead of slowly.
+#
+# Re-enable ONLY on a paid instance, where there is no sleep to prevent and this is
+# pointless anyway — which is the honest conclusion: the fix was always Starter at
+# $7/month, and this was a workaround for not having paid it.
 on:
-  schedule:
-    - cron: '*/10 * * * *'
+  # schedule:
+  #   - cron: '*/10 * * * *'
   workflow_dispatch:
 
 permissions:

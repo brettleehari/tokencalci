@@ -20,39 +20,15 @@ import Catalog from './Catalog.jsx'
 import Sources from './Sources.jsx'
 import { decodeEstimateSearch, encodeEstimateSearch } from './urlState.js'
 import { buildShareLinks } from './shareLinks.js'
+import { estimateSummary, estimateMarkdown } from './estimateExport.js'
 
 // NOTE FOR ANYONE EDITING THIS FILE. It contains several sibling components
-// (Top10Chart, CostDutyChart, PriceProvenance, FrontierCompare) plus these two
-// module-level helpers. Three separate times, a value has been moved from module
+// (Top10Chart, CostDutyChart, PriceProvenance, FrontierCompare) plus module-level
+// export helpers. Three separate times, a value has been moved from module
 // scope into Decide()'s state while a sibling kept referencing the old name. Vite
 // builds it clean and the page renders BLANK with a ReferenceError at runtime.
 // If you change what Decide() owns, grep this whole file for the name and pass it
 // as a prop — and load the page before pushing, because the build will not tell you.
-//
-// Export helpers. A calculator whose answer cannot leave the page is a toy —
-// the estimate has to survive into a doc, a ticket, or a budget conversation.
-function estimateSummary({ model, e, mode, monthlyTokens, dutyPct, peakTokPerMin, feed, precision, precisionBasis, sovereign, url }) {
-  // Under a data-residency constraint the neocloud is not an option, so the cheaper
-  // number is not the answer. Exporting "Neocloud API" on this path contradicted the
-  // verdict on screen and put the forbidden option into the user's board deck.
-  const winner = sovereign
-    ? 'Self-host — required by data residency'
-    : e.selfHostMonthly < e.apiMonthly ? 'Self-host' : 'Neocloud API'
-  return [
-    `${model.label} — ${winner}`,
-    ``,
-    `Workload: ${compact(peakTokPerMin)} tok/min peak, ${dutyPct.toFixed(0)}% duty, ${compact(monthlyTokens)} tokens/month`,
-    `Self-host (${mode}): ${money(e.selfHostMonthly)}/mo · ${e.numGpus}x H100 · $${e.selfHostPer1M.toFixed(2)}/1M`,
-    `Neocloud API:       ${money(e.apiMonthly)}/mo · $${e.apiPer1M.toFixed(3)}/1M effective`,
-    `Break-even:         ${e.breakEvenDuty > 1 ? 'never' : (e.breakEvenDuty * 100).toFixed(0) + '% duty'}` +
-      (Number.isFinite(e.breakEvenTokensPerDay) ? ` (~${compact(e.breakEvenTokensPerDay)} tokens/day)`
-        : e.breakEvenExceedsCapacity ? ' (no volume this fleet can serve reaches it)' : ''),
-    ``,
-    `Prices as of ${feed?.asOf || 'unknown'}. Served at ${precision}${precisionBasis ? ` (${precisionBasis})` : ''}. Throughput is fitted to third-party vLLM benchmarks (see: where every number comes from).`,
-    `Open this estimate: ${url}`,
-    `plimsoll — ${model.label} self-host vs neocloud`
-  ].join('\n')
-}
 
 function downloadEstimate(ctx) {
   const { model, e, mode, monthlyTokens, dutyPct, peakTokPerMin, feed, second, precision, precisionBasis, sovereign, url } = ctx
@@ -117,11 +93,15 @@ export default function Decide({ onNavigate, feed, gpuFeed, history, orInfo }) {
   // API-side levers every real team pulls, and no other calculator models.
   const [cacheHitPct, setCacheHit] = useState(initialUrl.cacheHitPct)
   const [batchPct, setBatch] = useState(initialUrl.batchPct)
-  const [copied, setCopied] = useState(false)
+  const [copiedKind, setCopiedKind] = useState(null)
 
-  const copyEstimate = (ctx) => {
-    navigator.clipboard?.writeText(estimateSummary(ctx)).then(
-      () => { setCopied(true); setTimeout(() => setCopied(false), 1600) },
+  const copyEstimate = (ctx, kind = 'summary') => {
+    const text = kind === 'markdown' ? estimateMarkdown(ctx) : estimateSummary(ctx)
+    navigator.clipboard?.writeText(text).then(
+      () => {
+        setCopiedKind(kind)
+        setTimeout(() => setCopiedKind((prev) => (prev === kind ? null : prev)), 1600)
+      },
       () => {}
     )
   }
@@ -227,6 +207,10 @@ export default function Decide({ onNavigate, feed, gpuFeed, history, orInfo }) {
     reason = `Your sustained load is high enough that self-host’s fixed cost (${mode === 'own' ? 'owned' : 'rented'} is cheaper here) beats pay-per-token — the neocloud bill would be about ${(1 / ratio).toFixed(1)}× your self-host cost. Break-even sits around ${(e.breakEvenDuty * 100).toFixed(0)}% duty.`
   }
 
+  const workloadSummary = inputMode === 'requests'
+    ? `${compact(dailyRequests)} req/day`
+    : `${compact(peakTokPerMin)} tok/min peak at ${dutyPct.toFixed(0)}% duty`
+
   const estimateUrl = `${window.location.origin}${window.location.pathname}${encodeEstimateSearch(estimateUrlState)}`
   const shareLinks = buildShareLinks({
     estimateUrl,
@@ -235,9 +219,7 @@ export default function Decide({ onNavigate, feed, gpuFeed, history, orInfo }) {
     selfHostMonthly: money(e.selfHostMonthly),
     apiMonthly: money(e.apiMonthly),
     apiLabel: sovereign ? 'neocloud estimate (excluded)' : 'neocloud',
-    workload: inputMode === 'requests'
-      ? `${compact(dailyRequests)} req/day`
-      : `${compact(peakTokPerMin)} tok/min peak at ${dutyPct.toFixed(0)}% duty`,
+    workload: workloadSummary,
     asOf: feed?.asOf || 'unknown'
   })
 
@@ -550,8 +532,11 @@ export default function Decide({ onNavigate, feed, gpuFeed, history, orInfo }) {
           sub={`${money(sovereign ? e.selfHostPer1M : Math.min(e.selfHostPer1M, e.apiPer1M))}/1M · prices as of ${feed?.asOf || '—'}`}
           actions={
             <>
-              <button onClick={() => copyEstimate({ model, e, mode, monthlyTokens, dutyPct, peakTokPerMin, feed, precision: PRECISION, precisionBasis: native.label, sovereign, url: estimateUrl })}>
-                {copied ? 'Copied' : 'Copy summary'}
+              <button onClick={() => copyEstimate({ model, e, mode, monthlyTokens, dutyPct, peakTokPerMin, feed, precision: PRECISION, precisionBasis: native.label, sovereign, url: estimateUrl, workload: workloadSummary }, 'summary')}>
+                {copiedKind === 'summary' ? 'Copied' : 'Copy summary'}
+              </button>
+              <button onClick={() => copyEstimate({ model, e, mode, monthlyTokens, dutyPct, peakTokPerMin, feed, precision: PRECISION, precisionBasis: native.label, sovereign, url: estimateUrl, workload: workloadSummary }, 'markdown')}>
+                {copiedKind === 'markdown' ? 'Copied' : 'Copy as Markdown'}
               </button>
               <button onClick={() => downloadEstimate({ model, e, mode, monthlyTokens, dutyPct, peakTokPerMin, feed, second, precision: PRECISION, precisionBasis: native.label, sovereign, url: estimateUrl })}>
                 Download JSON
@@ -574,10 +559,17 @@ export default function Decide({ onNavigate, feed, gpuFeed, history, orInfo }) {
       </Rail>
       </Workspace>
 
-      {/* Everything that used to be its own tab, folded in as depth. A visitor
-          who wants the answer never sees these; a practitioner opens the one
-          they need without leaving the page. */}
-      <div className="folded">
+<div className="print-footer">
+  <span>
+    Estimate URL: <a href={estimateUrl}>{estimateUrl}</a>
+  </span>
+  <span>Prices as of {feed?.asOf || 'unknown'}</span>
+</div>
+
+{/* Everything that used to be its own tab, folded in as depth. A visitor
+    who wants the answer never sees these; a practitioner opens the one
+    they need without leaving the page. */}
+<div className="folded">
         <Disclosure
           id="advanced-assumptions"
           openSignal={revealed.hardware || 0}

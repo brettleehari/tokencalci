@@ -26,7 +26,10 @@ let obs = 0
 let digests = 0
 const sources = []
 
-for (const src of readdirSync(OBS)) {
+for (const entry of readdirSync(OBS, { withFileTypes: true })) {
+  if (!entry.isDirectory()) continue
+
+  const src = entry.name
   const dir = join(OBS, src)
   const files = readdirSync(dir).filter((f) => f.endsWith('.jsonl'))
   if (!files.length) problems.push(`${src}/ has no .jsonl files`)
