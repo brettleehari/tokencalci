@@ -322,6 +322,15 @@ async function main() {
   const name = `${out.measuredAt}-${stamp}-${(env.gpuName || 'unknown').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${CFG.model.split('/').pop().toLowerCase()}.json`
   const path = join(OUT_DIR, name)
   writeFileSync(path, JSON.stringify(out, null, 2) + '\n')
+  // Keep vLLM logs when the sweep fails; remove them only after the result is saved.
+  for (const tp of CFG.tp) {
+    const log = join(OUT_DIR, `vllm-tp${tp}.log`)
+    try {
+      if (existsSync(log)) unlinkSync(log)
+    } catch (e) {
+      console.warn(`Could not remove ${log}: ${e.message}`)
+    }
+  }
 
   // ---- the two findings, printed where you cannot miss them ------------------
   console.log('\n' + '─'.repeat(78))
