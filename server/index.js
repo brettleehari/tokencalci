@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { existsSync } from 'node:fs'
 import { readFile, readdir } from 'node:fs/promises'
 import { isIP } from 'node:net'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join, resolve, sep } from 'node:path'
 import { getPrices } from './prices.js'
 import { historyPayload } from './history.js'
 import { getGpuPrices } from './gpuprices.js'
@@ -155,7 +155,13 @@ app.get('/api/history', async (_req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }) }
 })
 app.get('/api/sources', (_req, res) => res.json(sources()))
-app.get('/api/benchmarks', async (_req, res) => {
+const benchmarkRateLimit = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 60,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false
+})
+app.get('/api/benchmarks', benchmarkRateLimit, async (_req, res) => {
   try {
     const files = (await readdir(benchmarkDir))
       .filter((file) => file.endsWith('.json'))
@@ -177,16 +183,21 @@ app.get('/api/benchmarks', async (_req, res) => {
   }
 })
 
-app.get('/api/benchmarks/:filename', async (req, res) => {
+app.get('/api/benchmarks/:filename', benchmarkRateLimit, async (req, res) => {
   const { filename } = req.params
 
-  
-if (!/^[a-zA-Z0-9._-]+\.json$/.test(filename)) {
+  if (!/^[a-zA-Z0-9._-]+\.json$/.test(filename)) {
     return res.status(400).json({ error: 'Invalid benchmark filename' })
   }
 
+  const filePath = resolve(benchmarkDir, filename)
+
+  if (!filePath.startsWith(`${benchmarkDir}${sep}`)) {
+    return res.status(400).json({ error: 'Invalid benchmark path' })
+  }
+
   try {
-    const content = await readFile(join(benchmarkDir, filename), 'utf8')
+    const content = await readFile(filePath, 'utf8')
     res.set('Cache-Control', 'public, max-age=3600')
     res.type('json').send(content)
   } catch (err) {
