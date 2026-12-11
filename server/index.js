@@ -2,7 +2,7 @@ import express from 'express'
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit'
 import { fileURLToPath } from 'node:url'
 import { existsSync } from 'node:fs'
-import { readFile } from 'node:fs/promises'
+import { readFile, readdir } from 'node:fs/promises'
 import { isIP } from 'node:net'
 import { dirname, join, resolve } from 'node:path'
 import { getPrices } from './prices.js'
@@ -22,6 +22,7 @@ import {
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const app = express()
 const PORT = process.env.PORT || 3001
+const benchmarkDir = resolve(__dirname, '..', 'data', 'benchmarks')
 
 // A deployment that exists only to forward traffic off an old hostname.
 //
@@ -154,6 +155,47 @@ app.get('/api/history', async (_req, res) => {
   } catch (err) { res.status(500).json({ error: err.message }) }
 })
 app.get('/api/sources', (_req, res) => res.json(sources()))
+app.get('/api/benchmarks', async (_req, res) => {
+  try {
+    const files = (await readdir(benchmarkDir))
+      .filter((file) => file.endsWith('.json'))
+      .sort()
+
+    const runs = await Promise.all(files.map(async (filename) => {
+      const raw = await readFile(join(benchmarkDir, filename), 'utf8')
+      return {
+        filename,
+        url: `/api/benchmarks/${filename}`,
+        ...JSON.parse(raw)
+      }
+    }))
+
+    res.set('Cache-Control', 'public, max-age=300')
+    res.json({ runs })
+  } catch (err) {
+    res.status(500).json({ error: err.message })
+  }
+})
+
+app.get('/api/benchmarks/:filename', async (req, res) => {
+  const { filename } = req.params
+
+  
+if (!/^[a-zA-Z0-9._-]+\.json$/.test(filename)) {
+    return res.status(400).json({ error: 'Invalid benchmark filename' })
+  }
+
+  try {
+    const content = await readFile(join(benchmarkDir, filename), 'utf8')
+    res.set('Cache-Control', 'public, max-age=3600')
+    res.type('json').send(content)
+  } catch (err) {
+    if (err.code === 'ENOENT') {
+      return res.status(404).json({ error: 'Benchmark not found' })
+    }
+    res.status(500).json({ error: err.message })
+  }
+})
 app.get('/api/openrouter', async (_req, res) => {
   try {
     res.set('Cache-Control', 'public, max-age=3600')
