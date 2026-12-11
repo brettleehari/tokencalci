@@ -2,7 +2,7 @@
   "name": "@openplimsoll/plimsoll",
   "version": "0.1.0",
   "private": true,
-  "description": "plimsoll — what it actually costs to serve open-weight models, and the ten layers between a checkpoint and a billable token",
+  "description": "plimsoll \u2014 what it actually costs to serve open-weight models, and the ten layers between a checkpoint and a billable token",
   "type": "module",
   "engines": {
     "node": ">=20"
@@ -10,8 +10,8 @@
   "scripts": {
     "build": "vite build",
     "pretest": "npm run build",
-    "test": "node --test test/*.test.js",
-    "test:update": "node scripts/paper-figures.mjs > test/golden/paper-figures.txt && echo 'golden transcript updated — explain the diff in your PR'",
+    "test": "node --test $(ls test/*.test.js | grep -v page-renders)",
+    "test:update": "node scripts/paper-figures.mjs > test/golden/paper-figures.txt && echo 'golden transcript updated \u2014 explain the diff in your PR'",
     "start": "node server/index.js",
     "dev:server": "node server/index.js",
     "dev:web": "vite",
@@ -32,7 +32,8 @@
     "bench:verify": "node scripts/verify-submission.mjs",
     "paper:charts": "node scripts/make-paper-charts.mjs",
     "paper:pdf": "python3 scripts/make-paper-pdf.py",
-    "paper:whitepaper": "python3 scripts/make-paper-pdf.py docs/whitepaper.md --compact"
+    "paper:whitepaper": "python3 scripts/make-paper-pdf.py docs/whitepaper.md --compact",
+    "test:browser": "npm run build && node --test test/page-renders.test.js"
   },
   "dependencies": {
     "@resvg/resvg-js": "^2.6.2",

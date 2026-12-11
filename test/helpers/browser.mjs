@@ -32,6 +32,18 @@ export const CHROME = [
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 export async function launch() {
+  // Node 20 has no global WebSocket — it landed unflagged in Node 22 — and CDP is
+  // only reachable over one. Without this the driver hangs rather than failing,
+  // which is the worst of both. The browser suite therefore runs in its own CI job
+  // on a current Node, not across the version matrix: it tests the BROWSER, and
+  // running it three times proves nothing extra about Node.
+  if (typeof WebSocket !== 'function') {
+    throw new Error(
+      `This Node (${process.version}) has no global WebSocket, so Chrome DevTools ` +
+      'Protocol is unreachable. Run the browser suite on Node 22 or newer: npm run test:browser'
+    )
+  }
+
   // A throwaway profile, or Chrome reuses a running instance and the debugging
   // port never opens.
   const profile = mkdtempSync(join(tmpdir(), 'plimsoll-cdp-'))

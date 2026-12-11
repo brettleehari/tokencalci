@@ -185,6 +185,41 @@ jobs:
   # right call — server-side card rendering needs an embedded font, containers have
   # no system fonts, and the contributor correctly included the SIL licence — but
   # nothing made it a decision. Repository weight is paid by every clone forever.
+  # The only job that OPENS the page rather than serving it.
+  #
+  # Its own job, not part of the version matrix, for two reasons: it tests the
+  # BROWSER so running it on three Node versions proves nothing extra, and the CDP
+  # driver needs a global WebSocket, which Node 20 — the floor declared in
+  # package.json engines — does not have.
+  #
+  # This is the check that would have caught the blank page. Everything else in
+  # this file passed while the site served an empty <div id="root">.
+  browser:
+    name: the app runs in a browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: npm ci
+      - name: Confirm Chrome is present before trusting a pass
+        run: |
+          # The suite skips when Chrome is missing, and a skipped browser test that
+          # reports success is exactly the kind of false green this job exists to
+          # stop. Fail here instead, where the message is obvious.
+          which google-chrome-stable || which google-chrome || which chromium-browser \
+            || { echo "::error::No Chrome on this runner; the browser suite cannot run."; exit 1; }
+      - name: Build, serve, and drive the real page
+        run: |
+          set -o pipefail
+          npm run test:browser 2>&1 | tee /tmp/browser.log
+          if grep -qE '^. skipped [1-9]' /tmp/browser.log; then
+            echo "::error::The browser suite skipped. A skipped browser test is not a passing one."
+            exit 1
+          fi
+
   gate:
     name: a PR does not quietly cost the repo
     if: github.event_name == 'pull_request'
