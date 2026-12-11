@@ -298,7 +298,7 @@ export default function Decide({ onNavigate, feed, gpuFeed, history, orInfo }) {
             options={[{ id: 'requests', label: 'Requests & tokens' }, { id: 'peak', label: 'Peak & duty cycle' }]}
           />
 
-          {byRequests ? (
+          {inputMode === 'requests' ? (
             <>
               <Field label="Requests per day">
                 <input type="number" step="10000" min="0" value={dailyRequests}
