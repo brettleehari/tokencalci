@@ -1,4 +1,4 @@
-// Does the page actually render?
+// Does the app actually work in a browser?
 //
 // Nothing here asked that until the site went blank in production.
 //
@@ -11,40 +11,32 @@
 //
 // It happened a fourth time. A pull request removed `const byRequests` and left one
 // JSX reference to it. The build passed. 119 tests passed. CodeQL passed. The
-// container job passed, because the container serves files and never opens one. The
-// bundle shipped and `<div id="root">` stayed empty.
+// container job passed, because that job serves files and never opens one. The
+// bundle shipped with an empty <div id="root">, and it hid for four days only
+// because the deployment happened to be disconnected.
 //
-// It stayed hidden for four days only because the deployment was disconnected; the
-// first successful deploy after reconnecting is what exposed it.
+// The instruction to "load the page before pushing" was never going to hold. This
+// does it automatically, and it is the only check here that EXECUTES the frontend
+// rather than inspecting it.
 //
-// So: build the real bundle, serve it, open it in headless Chrome, and fail if the
-// root is empty or the console reports an uncaught error. This is the only check
-// here that executes the frontend rather than inspecting it.
+// WHAT IT COVERS, and why each case is here rather than just the landing page:
+//   - every tab, because they are React state and no URL reaches them
+//   - both input modes, because the bug that shipped was on one branch of exactly
+//     that conditional and the other branch rendered fine
+//   - the sovereign path, which changes the verdict and the exported text
+//   - every export button, because a handler can throw long after the page mounts
+//
+// An uncaught exception anywhere in that walk fails the test, with the message.
 
 import { test, describe, before, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { spawn, execFileSync } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
+import { launch, CHROME } from './helpers/browser.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
-
-// Chrome is already a build dependency here — it renders the paper PDF, the OG card
-// and the icons. Where it is genuinely absent (a bare CI image), skip loudly rather
-// than fail, because a missing browser is not a broken page.
-const CHROME = [
-  process.env.CHROME,
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  '/Applications/Chromium.app/Contents/MacOS/Chromium',
-  // GitHub's ubuntu runners ship google-chrome-stable; the bare name is a
-  // symlink that is not always present.
-  '/usr/bin/google-chrome-stable',
-  '/usr/bin/google-chrome',
-  '/opt/google/chrome/chrome',
-  '/usr/bin/chromium-browser',
-  '/usr/bin/chromium'
-].filter(Boolean).find((c) => (c.startsWith('/') ? existsSync(c) : false))
 
 const hasDist = existsSync(join(ROOT, 'dist', 'index.html'))
 const skip = !CHROME ? 'no Chrome available'
@@ -53,6 +45,7 @@ const skip = !CHROME ? 'no Chrome available'
 
 let proc
 let BASE
+let browser
 
 before(async () => {
   if (skip) return
@@ -74,7 +67,7 @@ before(async () => {
       try {
         const r = await fetch(`${BASE}/api/health`)
         await r.text()
-        if (r.ok) return
+        if (r.ok) { browser = await launch(); return }
       } catch { /* not answering yet */ }
     }
     await new Promise((r) => setTimeout(r, 100))
@@ -82,63 +75,65 @@ before(async () => {
   throw new Error(`server never started:\n${log}`)
 })
 
-after(() => { if (proc && !proc.killed) proc.kill('SIGKILL') })
+after(async () => {
+  await browser?.close()
+  if (proc && !proc.killed) proc.kill('SIGKILL')
+})
 
-// --dump-dom waits for the virtual time budget, so the app has mounted by the time
-// the DOM is printed. Console output goes to stderr with --enable-logging.
-function render(url) {
-  const args = [
-    '--headless', '--disable-gpu', '--no-sandbox',
-    '--enable-logging=stderr', '--log-level=0',
-    '--virtual-time-budget=9000', '--dump-dom', url
-  ]
-  let dom = ''
-  let stderr = ''
-  try {
-    dom = execFileSync(CHROME, args, { encoding: 'utf8', timeout: 90000, stdio: ['ignore', 'pipe', 'pipe'] })
-  } catch (err) {
-    dom = err.stdout?.toString() || ''
-    stderr = err.stderr?.toString() || ''
-  }
-  return { dom, stderr }
+const mounted = () => browser.evaluate('document.getElementById("root").innerHTML.length')
+
+// Drains as it asserts, so one failure does not cascade into every later case.
+function noErrors(where) {
+  const found = browser.errors.splice(0)
+  assert.deepEqual(
+    found, [],
+    `The page threw while ${where}. This is the "builds clean, renders blank" ` +
+    `failure Decide.jsx warns about:\n  ${found.join('\n  ')}`
+  )
 }
 
-describe('the built page actually renders', { skip }, () => {
-  test('#root is not empty, and the console reports no uncaught error', () => {
-    const { dom, stderr } = render(`${BASE}/`)
-
-    // The exact shape of the production failure: `<div id="root"></div>` and
-    // nothing else. Measured by total DOM size rather than by matching the closing
-    // tag — React nests deeply and a regex for the end of #root is a regex that
-    // will one day quietly match nothing and assert on an empty string, which is
-    // how this check would come to pass while the page was blank.
-    //
-    // Broken production build: 4,205 bytes. Working build: ~53,700. The threshold
-    // sits well clear of the shell-only case and well under a real render.
-    assert.ok(dom.includes('id="root"'), 'the page did not serve the app shell at all')
-    assert.ok(
-      dom.length > 20000,
-      `The DOM is ${dom.length} bytes — the shell served but the app did not mount. ` +
-      `A blank page looks exactly like this.\n` +
-      `Console:\n${stderr.split('\n').filter((l) => /CONSOLE/.test(l)).slice(0, 5).join('\n')}`
-    )
-    assert.doesNotMatch(dom, /<div id="root"><\/div>/, '#root is empty: the app did not mount')
-
-    const uncaught = stderr.split('\n').filter((l) => /Uncaught|ReferenceError|TypeError/.test(l))
-    assert.deepEqual(
-      uncaught, [],
-      `The page logged an uncaught error. This is the "builds clean, renders blank" ` +
-      `failure Decide.jsx warns about:\n${uncaught.join('\n')}`
-    )
+describe('the built app runs in a browser', { skip }, () => {
+  test('the landing page mounts', async () => {
+    await browser.goto(`${BASE}/`)
+    const len = await mounted()
+    // The production failure was `<div id="root"></div>` — zero. A real render is
+    // around 49,000. The threshold sits far from both.
+    assert.ok(len > 5000, `#root holds ${len} chars; the app did not mount`)
+    noErrors('loading the landing page')
   })
 
-  test('the verdict and the workload inputs are present', () => {
-    // Not just "something rendered" — the parts a visitor came for. A partial mount
-    // that drops the calculator would pass the emptiness check above.
-    const { dom } = render(`${BASE}/`)
-    const text = dom.replace(/<[^>]+>/g, ' ')
-    for (const needle of ['plimsoll', 'Estimate']) {
-      assert.ok(text.includes(needle), `expected "${needle}" in the rendered page`)
+  test('both workload input modes render', async () => {
+    // The shipped bug was on ONE branch of this conditional. The other branch
+    // rendered perfectly, which is why a single page load would not have caught it.
+    for (const [label, url] of [
+      ['requests mode', `${BASE}/?model=llama-70b&req=200000&in=2000&out=500`],
+      ['peak/duty mode', `${BASE}/?model=llama-70b&mode=peak&peak=100000&duty=30`],
+      ['sovereign', `${BASE}/?model=llama-70b&req=200000&sov=1`]
+    ]) {
+      await browser.goto(url)
+      assert.ok(await mounted() > 5000, `${label} did not mount`)
+      noErrors(`rendering ${label}`)
+    }
+  })
+
+  test('every tab opens', async () => {
+    await browser.goto(`${BASE}/`)
+    for (const tab of ['The chain', 'Paper']) {
+      assert.ok(await browser.clickText(tab), `no "${tab}" tab found to click`)
+      assert.ok(await mounted() > 2000, `the ${tab} tab rendered empty`)
+      noErrors(`opening the ${tab} tab`)
+    }
+  })
+
+  test('the export buttons do not throw', async () => {
+    // A click handler can throw long after the page has mounted, and nothing else
+    // here would notice. Clipboard writes are denied in headless Chrome, which is
+    // fine: the code path still runs, and a denied permission is a rejected promise
+    // the app already handles rather than an uncaught exception.
+    await browser.goto(`${BASE}/`)
+    for (const label of ['Copy summary', 'Copy as Markdown', 'Download JSON']) {
+      assert.ok(await browser.clickText(label), `no "${label}" button found`)
+      noErrors(`clicking ${label}`)
     }
   })
 })
