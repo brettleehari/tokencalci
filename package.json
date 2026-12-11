@@ -18,6 +18,7 @@
     "refresh:openrouter": "node server/refresh-openrouter.js",
     "refresh:snapshot": "node server/refresh-snapshot.js",
     "refresh:history": "node server/backfill-history.js",
+    "export:history-csv": "node scripts/export-history-csv.mjs",
     "refresh:paper": "node scripts/pin-paper-feeds.mjs",
     "paper:figures": "node scripts/paper-figures.mjs",
     "paper:drift": "node scripts/paper-drift.mjs",
