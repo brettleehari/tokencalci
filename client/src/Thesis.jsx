@@ -25,7 +25,7 @@ export default function Thesis({ model, d }) {
           as though the hard part had shipped. <b>What shipped is the weights.</b>{' '}
           Turning them into tokens at scale — continuous batching, quantisation that
           doesn’t cost quality, attention kernels, keeping thousands of GPUs hot
-                    across uncorrelated demand — is a separate discipline.{' '}
+          across uncorrelated demand — is a separate discipline.{' '}
           Frontier labs and neoclouds (cloud providers that offer GPU infrastructure
           for running AI models) do that work, and almost nobody prices it.
         </p>
