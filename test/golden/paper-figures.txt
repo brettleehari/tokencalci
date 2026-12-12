@@ -71,7 +71,7 @@ medians taken over KEYS not providers: 22/32 models have more keys than provider
 TABLE 5 — what moves the needle on release day, across the catalogue
 
 catalogue size: 55
-  fits on ONE H100 80GB at served precision : 21  (38%)
+  fits on ONE H100 80GB at served precision : 20  (36%)
   fleet size differs from the fp16 estimate  : 17
   no live provider match (self-host by default): 6
   serving-precision basis: {"observed":18,"estimate":35,"published":2}
