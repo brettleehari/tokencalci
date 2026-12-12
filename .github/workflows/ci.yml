@@ -237,7 +237,8 @@ jobs:
 
           # An allowlist, so a deliberate binary is a visible one-line change rather
           # than a reason to delete this check.
-          ALLOW='server/fonts/Inter-Variable.ttf|client/public/og.png|docs/.*\.pdf'
+          # The 20-second README walkthrough requested by issue #53.
+          ALLOW='server/fonts/Inter-Variable.ttf|client/public/og.png|docs/.*\.pdf|docs/figures/demo\.gif'
 
           big=''
           while IFS= read -r f; do
