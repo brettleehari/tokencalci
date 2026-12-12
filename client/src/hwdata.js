@@ -337,6 +337,8 @@ export const KV_ARCH = {
   'qwen3-8b':       { layers: 36,  kvHeads: 8,  headDim: 128, kind: 'gqa' },
   'qwen-72b':       { layers: 80,  kvHeads: 8,  headDim: 128, kind: 'gqa' },
   'qwen-32b':       { layers: 64,  kvHeads: 8,  headDim: 128, kind: 'gqa' },
+  // Microsoft Phi-4.
+  'phi-4':          { layers: 40,  kvHeads: 10, headDim: 128, kind: 'gqa' },
   // Mistral.
   'mistral-small-3':{ layers: 40,  kvHeads: 8,  headDim: 128, kind: 'gqa' },
   'mistral-7b':     { layers: 32,  kvHeads: 8,  headDim: 128, kind: 'gqa' },
