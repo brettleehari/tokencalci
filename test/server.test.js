@@ -233,6 +233,34 @@ describe('data endpoints', () => {
     const layers = body.layers ?? body.sources ?? []
     assert.ok(layers.length >= 10, 'expected the full provenance table')
   })
+  test('/api/benchmarks discovers committed benchmark runs', async () => {
+    const res = await fetch(`${BASE}/api/benchmarks`)
+    assert.equal(res.status, 200)
+
+    const body = await res.json()
+    assert.ok(Array.isArray(body.runs))
+    assert.ok(body.runs.length >= 2)
+
+    for (const run of body.runs) {
+      assert.ok(run.filename.endsWith('.json'))
+      assert.ok(run.url.startsWith('/api/benchmarks/'))
+      assert.ok(run.measuredAt)
+      assert.ok(run.environment?.gpuName)
+    }
+  })
+
+  test('/api/benchmarks serves an individual measurement file', async () => {
+    const list = await fetch(`${BASE}/api/benchmarks`)
+    const { runs } = await list.json()
+    const run = runs[0]
+
+    const res = await fetch(`${BASE}${run.url}`)
+    assert.equal(res.status, 200)
+
+    const original = await res.json()
+    assert.equal(original.model, run.model)
+    assert.equal(original.measuredAt, run.measuredAt)
+  })
 
   test('/api/models returns the catalogue', async () => {
     const res = await fetch(`${BASE}/api/models`)

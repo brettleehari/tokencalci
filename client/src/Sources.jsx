@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { SOURCE_LAYERS, KNOWN_GAPS, CREDITS, CONFIDENCE_META } from './sources.js'
 import { pricedModels, QUALITY_BASIS, CAPEX_AS_OF } from './hwdata.js'
 
@@ -30,6 +30,86 @@ function liveStatus({ feed, gpuFeed, history, coverage }) {
   }
 }
 
+
+function MeasuredBenchmarks() {
+  const [runs, setRuns] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    fetch('/api/benchmarks')
+      .then((res) => {
+        if (!res.ok) throw new Error('Could not load benchmark runs')
+        return res.json()
+      })
+      .then((data) => setRuns(data.runs || []))
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false))
+  }, [])
+
+  return (
+    <section className="panel">
+      <h3>Measured benchmark runs</h3>
+      <p className="muted">
+        These are committed measurements, separate from the third-party
+        figures used by the throughput model.
+      </p>
+
+      {loading && <p className="muted">Loading benchmark runs...</p>}
+      {error && <p className="srcstatus warn">{error}</p>}
+      {!loading && !error && runs.length === 0 && (
+        <p className="muted">No benchmark runs published yet.</p>
+      )}
+
+      {runs.map((run) => (
+        <article className="srclayer" key={run.filename}>
+          <h4>{run.environment?.gpuName || 'Unknown GPU'}</h4>
+
+          <p className="muted small">
+            {run.measuredAt} · {run.model} · {run.precision}
+          </p>
+
+          <p className="muted small">
+            {run.rows?.length || 0} measurements ·
+            {' '}{run.environment?.gpuCount || 'Unknown'} GPU(s) ·
+            {' '}{run.engine?.name} {run.engine?.version}
+          </p>
+
+          <p className="srcstatus warn">
+            {run.partial ? 'Partial sweep' : 'Complete sweep'} ·
+            {' '}{run.environment?.gpuCount === 1 ? 'Single-GPU run' : 'Multi-GPU or unspecified run'} ·
+            {' '}{run.verified ? 'Independently verified' : 'Not independently verified'}
+          </p>
+
+          <div className="tablewrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Concurrency</th>
+                  <th>Output tok/s</th>
+                  <th>Total tok/s</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(run.rows || []).map((row) => (
+                  <tr key={`${row.tp}-${row.concurrency}`}>
+                    <td>{row.concurrency}</td>
+                    <td>{Math.round(row.outputTokPerSec).toLocaleString()}</td>
+                    <td>{Math.round(row.totalTokPerSec).toLocaleString()}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <a href={run.url} target="_blank" rel="noopener noreferrer">
+            View original measurement JSON
+          </a>
+        </article>
+      ))}
+    </section>
+  )
+}
 export default function Sources({ feed, gpuFeed, history }) {
   const coverage = useMemo(() => {
     if (!feed) return null
@@ -103,6 +183,7 @@ export default function Sources({ feed, gpuFeed, history }) {
           </section>
         )
       })}
+            <MeasuredBenchmarks />
 
       <section className="panel">
         <h3>What we don’t have</h3>
