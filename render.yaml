@@ -55,13 +55,37 @@
 # What settles it is that `plimsoll` EXISTS and serves a full build. Nothing else
 # created it.
 #
-# OPEN ITEM: reconnect Render to openplimsoll/plimsoll. Until that happens no push
-# reaches either service, including the restored build command below.
+# WHY PUSHES DO NOT AUTO-DEPLOY, diagnosed 2026-12-12.
+#
+#   $ gh api /orgs/openplimsoll/installations -q .total_count
+#   0
+#
+# Render's GitHub App is installed on the PERSONAL account, not on the org. The
+# repository used to be brettleehari/tokencalci, which that installation covered,
+# so auto-deploy worked. It is now openplimsoll/plimsoll, and an org is a separate
+# installation target that nothing is installed on.
+#
+# This is why a MANUAL sync works and a push does not. The manual path uses stored
+# OAuth credentials, which still authorise reading the repo. Auto-deploy needs the
+# App to RECEIVE a push webhook for that repository, and no installation means no
+# delivery. Nothing is misconfigured on the Render side and autoDeploy was never off.
+#
+# FIX: install the Render GitHub App on the openplimsoll organisation and grant it
+# access to this repository. Render dashboard → the service → Settings → the repo
+# connection, or GitHub → Organization settings → GitHub Apps. Until then every
+# deploy is a manual one, which is how a fix sat unshipped for nine minutes and then
+# a whole day.
 services:
   # ── The application ────────────────────────────────────────────────────────────
   - type: web
     name: plimsoll
     runtime: node
+    # Stated rather than relying on the default, because the default is invisible
+    # and this is the setting people look for first when a push does not deploy.
+    #
+    # It is NOT what was wrong in December 2026. autoDeploy was already on; the
+    # pushes were never reaching Render at all. See the header.
+    autoDeploy: true
     # starter, NOT free, and this line is load-bearing.
     #
     # A connected Blueprint is the source of truth for the fields it declares, so
@@ -89,6 +113,7 @@ services:
   - type: web
     name: tokencalci
     runtime: node
+    autoDeploy: true
     plan: free
     # Free and ASLEEP on purpose. A sleeping instance bills almost nothing; this
     # only wakes when somebody follows an old link, pays one cold start, and gets
